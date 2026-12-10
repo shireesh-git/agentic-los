@@ -11,8 +11,8 @@ The developer guide ([DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)) describes the cod
 A **general-purpose agentic loan origination system (LOS) on the Google stack** that a bank can plug into its
 own ecosystem. Corporate credit first, with Indian credit norms as the default configuration.
 
-The MVP is not a finished product, but **it must work end to end**: prospect, CAM, underwriting, sanction,
-CAD, disbursement, with agents doing the work and people deciding.
+The MVP is not a finished product, but **it must work end to end**: prospect origination, IP CAM, detailed processing, sanction approvals,
+post sanction processing, disbursement, with agents doing the work and people deciding.
 
 ### Principles
 
@@ -103,7 +103,7 @@ step, a judge on the result) around **our existing agents**, which carry the Ind
 | CAM writing | `narrative_agent.py`, `cam_llm_renderer.py` | The CAM, section by section, figures checked |
 
 The coordinator replaces today's pipeline runner (`src/agents/pipeline.py`). The approval chain stays in the LOS
-(RM → underwriter → sanctioning authority → CAD → disbursement); the agent prepares, people approve.
+(Prospect Origination → Detailed Processing → Sanction Approvals → Post Sanction Processing → Disbursement); the agent prepares, people approve.
 
 Migration is one sub-agent at a time, behind the current interfaces, each checked against the existing CAM
 snapshot tests and its own eval cases before it replaces the old code.

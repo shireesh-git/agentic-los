@@ -24,37 +24,37 @@ environment: UAT · DEMO
 stages:
   - id: rm
     role: rm
-    label: Origination
-    short: Origination
+    label: Prospect Origination
+    short: Prospect Origination
     sla_hours: 48
     actions: [approve]
-    labels: {approve: Submit for Underwriting}
+    labels: {approve: Submit for Detailed Processing}
     gates: [cam_ready, cam_current, required_answered]
   - id: credit_risk
     role: credit_risk
-    label: Credit Underwriting
-    short: Underwriting
+    label: Detailed Processing
+    short: Underwriting & Risk Analysis
     sla_hours: 72
     actions: [approve, reject, send_back]
-    labels: {approve: Recommend for Sanction, send_back: Return to RM, reject: Decline}
+    labels: {approve: Recommend for Sanction Approval, send_back: Return to RM, reject: Decline}
     send_back_to: rm
     gates: [cam_ready, cam_current, required_answered, challenges_answered, deviations_proposed]
   - id: sanction
     role: sanctioning_authority
-    label: Sanctioning Authority (DoFP)
-    short: Sanction
+    label: Sanction Approvals
+    short: Sanction Approvals
     sla_hours: 48
     actions: [approve, reject, send_back]
-    labels: {approve: Sanction, send_back: Return to Underwriting, reject: Decline}
+    labels: {approve: Sanction, send_back: Return to Detailed Processing, reject: Decline}
     send_back_to: credit_risk
     gates: [changes_accepted, deviations_approved]
   - id: cad
     role: cad
-    label: Credit Administration (CAD)
-    short: Credit Admin
+    label: Post Sanction Processing
+    short: Post Sanction Processing
     sla_hours: 72
     actions: [approve, send_back]
-    labels: {approve: Submit Disbursement Request, send_back: Return to Underwriting}
+    labels: {approve: Submit Disbursement Request, send_back: Return to Detailed Processing}
     send_back_to: credit_risk
     gates: [conditions_met, drawdown_ready]
   - id: disbursement
@@ -63,24 +63,24 @@ stages:
     short: Disbursement
     sla_hours: 24
     actions: [approve, reject, send_back]
-    labels: {approve: Authorise Release, send_back: Return to CAD, reject: Decline}
+    labels: {approve: Authorise Release, send_back: Return to Post Sanction Processing, reject: Decline}
     send_back_to: cad
     gates: [release_checks]
 
 roles:
   rm: Relationship Manager
-  credit_risk: Credit Underwriter
+  credit_risk: Credit Officer
   sanctioning_authority: Sanctioning Authority
   cad: CAD Officer
   disbursement_authoriser: Disbursement Officer
 
-# Demo sign-in: pick a user, no password.
+# Demo sign-in: pick a user, no password. ``also_accessible_to``: shown under the user on the sign-in card.
 users:
-  - {id: f_rm, name: Ananya Rao, role: rm, email: ananya.rao@demo.bank, unit: Corporate Banking · Mumbai}
-  - {id: f_cro, name: Rahul Mehta, role: credit_risk, email: rahul.mehta@demo.bank, unit: Credit Risk Management}
-  - {id: f_sa, name: Vikram Shah, role: sanctioning_authority, email: vikram.shah@demo.bank, unit: Credit Committee}
-  - {id: f_cad, name: Meera Iyer, role: cad, email: meera.iyer@demo.bank, unit: Credit Administration}
-  - {id: f_da, name: Arjun Nair, role: disbursement_authoriser, email: arjun.nair@demo.bank, unit: Disbursement Operations}
+  - {id: f_rm, name: Ananya Rao, role: rm, email: ananya.rao@demo.bank, also_accessible_to: Analyst}
+  - {id: f_cro, name: Rahul Mehta, role: credit_risk, email: rahul.mehta@demo.bank, also_accessible_to: Risk Officer}
+  - {id: f_sa, name: Vikram Shah, role: sanctioning_authority, email: vikram.shah@demo.bank, also_accessible_to: Individual/Committee Approvers}
+  - {id: f_cad, name: Meera Iyer, role: cad, email: meera.iyer@demo.bank, also_accessible_to: Relationship Manager/Analyst}
+  - {id: f_da, name: Arjun Nair, role: disbursement_authoriser, email: arjun.nair@demo.bank, also_accessible_to: Disbursement Manager}
 
 # Data points, grouped by screen. ``required``: the case cannot leave the RM or Credit Risk
 # without it. ``ask``: the question the chat uses when the point is missing. ``engine``: the

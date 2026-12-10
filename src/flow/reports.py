@@ -348,7 +348,7 @@ def audit_pack(case: dict, events: list[dict], stages: list[dict], release_check
         f"<td>{_e(c['by_name'])}<br><span class='muted'>{_e(c.get('reason') or 'no reason given')}</span></td>"
         f"<td class='{'ok' if c['status'] == 'accepted' else 'bad'}'>{_e(c['status'])}</td>"
         f"<td>{_e(c.get('decided_by') or '—')}<br><span class='muted'>{_e(c.get('comment') or '')}</span></td></tr>"
-        for c in case.get("changes") or []) or "<tr><td colspan=6 class=muted>No underwriting overrides</td></tr>"
+        for c in case.get("changes") or []) or "<tr><td colspan=6 class=muted>No Credit Officer overrides</td></tr>"
     decisions = "".join(
         f"<tr><td>{_e(d['at'])}</td><td>{_e(d['stage_label'])}</td><td>{_e(d['by'])}</td>"
         f"<td>{_e({'approve': 'Approved', 'reject': 'Rejected', 'send_back': 'Sent back', 'withdraw': 'Withdrawn'}.get(d['action'], d['action']))}</td>"
@@ -462,12 +462,12 @@ def audit_pack(case: dict, events: list[dict], stages: list[dict], release_check
 <div class="muted">{_e(case['case_id'])} · {_e(str(fac['product']).replace('_', ' '))} ₹{float(fac['amount_cr']):,.2f} Cr ·
 status <b>{_e(case['status'])}</b> · generated {_e(generated_at)}</div>
 <p class="note">Agents proposed; named people decided. No AI output approved, rejected or changed a figure on this case
-without a person: every credit data field shows its source, and every underwriting override was concurred with or
+without a person: every credit data field shows its source, and every Credit Officer override was concurred with or
 returned by the Sanctioning Authority by name.</p>
 {data}
 {verdict}
 <h2>Decisions</h2><table><tr><th>When</th><th>Stage</th><th>Who</th><th>Decision</th><th>Comment</th></tr>{decisions}</table>
-<h2>Underwriting overrides and the Sanctioning Authority's concurrence</h2>
+<h2>Credit Officer overrides and the Sanctioning Authority's concurrence</h2>
 <table><tr><th>Data point</th><th>Was</th><th>Now</th><th>Changed by · reason</th><th>Status</th><th>Reviewed by</th></tr>{changes}</table>
 <h2>Credit data fields and their sources</h2><table><tr><th>Field</th><th>Value</th><th>Source</th><th>Entered by</th></tr>{''.join(rows)}</table>
 <h2>AI and agents used</h2><table>{''.join(f'<tr><th>{_e(k)}</th><td>{_e(v)}</td></tr>' for k, v in ai)}</table>

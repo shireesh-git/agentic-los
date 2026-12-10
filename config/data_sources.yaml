@@ -51,8 +51,14 @@ demo_data:
 # UAT test packs for new-to-bank prospects (test-documents/<borrower>/: real annual reports and rating rationale,
 # plus demo MCA / KYC / bureau / bank / GST documents). When a prospect's CIN or name matches a pack, Data Sources
 # offers "Load test pack", which files every document as if the RM had uploaded it. Off when demo_data is off.
-test_packs:
+# Hidden from officers: set enabled: true only on a UAT / demo server.
+# Demo shortcuts for officers ("Add demo executed documents" at CAD, "Add demo signed documents" in Copilot).
+# Shown on this UAT / demo server; set enabled: false for production (hides both buttons).
+demo_shortcuts:
   enabled: true
+
+test_packs:
+  enabled: false
   dir: test-documents              # relative to the project folder
 
 network:

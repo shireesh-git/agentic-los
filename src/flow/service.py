@@ -32,6 +32,7 @@ from src.application.errors import ConflictError, ForbiddenError, InvalidRequest
 from src.flow import checks as chk
 from src.flow import datapoints as dpx
 from src.flow import risk as rk
+from src.flow import to_pdf
 from src.flow.camjob import CamJobs
 from src.flow.store import FlowStore
 
@@ -68,8 +69,9 @@ _AMOUNT = re.compile(r"\b(amount|limit)\b.*\b(change|reduce|lower|cut|decrease|i
                      r"what)\b.*\b(amount|limit)\b", re.I)
 PRODUCTS = {"working capital": "working_capital", "term loan": "term_loan", "project finance": "project_finance"}
 MET = ("verified", "confirmed", "auto")                 # a condition that no longer needs anything
-ROLE_SHORT = {"rm": "RM", "credit_risk": "Underwriting", "sanctioning_authority": "Sanctioning Authority",
-              "cad": "CAD", "disbursement_authoriser": "Disbursement"}
+ROLE_SHORT = {"rm": "Prospect Origination", "credit_risk": "Underwriting & Risk Analysis",   # fallback only: role_short()
+              "sanctioning_authority": "Sanction Approvals", "cad": "Post Sanction Processing",  # reads config/flow.yaml
+              "disbursement_authoriser": "Disbursement"}
 
 # Suggested questions for Credit Copilot, by role; one asked is replaced by the next (see _suggestions).
 SUGGESTIONS = {
@@ -77,7 +79,7 @@ SUGGESTIONS = {
            "What security is offered?", "What is the recommendation?"],
     "credit_risk": ["What are the key risks?", "Why was it referred?", "Summarise the financial performance",
                     "What covenants are proposed?", "What did the RM not provide?", "What deviations are there?"],
-    "sanctioning_authority": ["Summarise the proposal", "What did Underwriting change and why?",
+    "sanctioning_authority": ["Summarise the proposal", "What did the Credit Officer change and why?",
                               "What are the key risk challenges?", "What is the recommended limit and pricing?",
                               "What deviations are there?"],
     "cad": ["Which conditions precedent are open?", "What is the sanctioned limit and validity?",
@@ -167,6 +169,11 @@ class FlowService:
 
     def role_label(self, role: str) -> str:
         return (self.cfg().get("roles") or {}).get(role, role)
+
+    def role_short(self, role: str) -> str:
+        """A role's short tag: its stage's short name from config/flow.yaml (the tracker's name)."""
+        sid = self.stage_of_role(role) if role else None
+        return (self.stage(sid).get("short") or self.stage(sid)["label"]) if sid else ROLE_SHORT.get(role, role or "")
 
     def _stamp(self) -> str:
         return self.now().isoformat(timespec="seconds")
@@ -462,12 +469,12 @@ class FlowService:
                 case["prospect"] = {"cin": (prospect or {}).get("cin") or None, "pan": (prospect or {}).get("pan") or None}
                 case["acquisition"] = {"state": "pending"}
                 self._say(case, f"Proposal initiated for {b.company_name}: {self._fac_text(fac)}. Next step: "
-                                f"**Generate CAM**: the data acquisition agents first gather the borrower's data "
+                                f"**Generate IP CAM**: the data acquisition agents first gather the borrower's data "
                                 f"(APIs first; I will ask for any document an API cannot provide), then the CAM engine "
-                                f"writes the CAM. Or **Ingest Bank CAM** if the bank's CAM is already written.")
+                                f"writes the CAM. Or **Ingest Bank IP CAM** if the bank's CAM is already written.")
             else:
                 self._say(case, f"Proposal initiated for {b.company_name}: {self._fac_text(fac)}. Next step: **Generate "
-                                f"CAM** with the CAM engine, or **Ingest Bank CAM**. Credit data fields, the mandatory "
+                                f"IP CAM** with the CAM engine, or **Ingest Bank IP CAM**. Credit data fields, the mandatory "
                                 f"checks and the connections are filled from it; I will then ask for anything missing.")
                 self._run_checks(case, company)
             self._save(case)
@@ -481,6 +488,11 @@ class FlowService:
     def _demo_enabled(self) -> bool:
         from src.core.config_manager import config
         return bool(config.get("data_sources", "demo_data", "enabled", default=False))
+
+    def _demo_shortcuts(self) -> bool:
+        """Demo shortcuts for officers (Add demo executed / signed documents): only on a UAT or demo server."""
+        from src.core.config_manager import config
+        return bool(config.get("data_sources", "demo_shortcuts", "enabled", default=False))
 
     def _run_checks(self, case: dict, company: dict) -> None:
         """Run the six data checks now and tell the RM what is clear, failed or not verifiable."""
@@ -509,7 +521,7 @@ class FlowService:
                          + " — " + "; ".join(sorted({i["evidence"] for i in v["not_verified"]})) + " needed")
         if parts:
             self._say(case, f"Mandatory checks: {v['clear']} of {v['total']} clear{demo}. " + ". ".join(parts)
-                      + ". Resolve these before submission; Underwriting and the Sanctioning Authority see them.",
+                      + ". Resolve these before submission; Detailed Processing and the Sanctioning Authority see them.",
                       kind="warn", stage=self.stages()[0]["id"])
         else:
             self._say(case, f"Mandatory checks: all {v['total']} clear{demo} — wilful defaulter, RBI defaulter and "
@@ -663,26 +675,35 @@ class FlowService:
     def _minimum_for_cam(self) -> list[str]:
         return list(((self.acquirer.cfg if self.acquirer else {}).get("requirements") or {}).get("minimum_for_cam") or [])
 
+    @staticmethod
+    def _as_pdf(file_name: str, content: bytes) -> tuple[str, bytes]:
+        """Any uploaded document as a PDF (Word, Excel, images, text …): every reader reads PDFs."""
+        try:
+            return to_pdf.convert(file_name, content)
+        except to_pdf.UnsupportedDocument as e:
+            raise InvalidRequestError(str(e)) from e
+
     def upload_source(self, case_id: str, session: dict, source_id: str, file_name: str, content: bytes) -> dict:
         """The RM uploads the document for a source whose API is not connected; its agent reads it."""
         with self._lock:
             case = self._require(case_id)
             st = self._at_stage(case, session)
             if st["id"] != self.stages()[0]["id"]:
-                raise ForbiddenError("Data source documents are added at Origination")
+                raise ForbiddenError("Data source documents are added at Prospect Origination")
             if not self.acquirer or not self.documents_root:
                 raise InvalidRequestError("Data acquisition is not enabled")
             src = next((s for s in self.acquirer.sources() if s["id"] == source_id), None)
             if not src or not src.get("upload"):
                 raise NotFoundError(f"No document is taken for data source {source_id}")
-            if not content.startswith(b"%PDF"):
-                raise InvalidRequestError("Upload a PDF document")
             if len(content) > 60 * 1024 * 1024:
                 raise InvalidRequestError("The document is larger than 60 MB")
-            safe = re.sub(r"[^A-Za-z0-9._-]", "_", Path(file_name or "document.pdf").name)[:120]
+            original = content
+            pdf_name, content = self._as_pdf(file_name, content)
+            safe = re.sub(r"[^A-Za-z0-9._-]", "_", pdf_name)[:120]
             folder = self.documents_root / case["entity_id"] / src["upload"]["category"]
             folder.mkdir(parents=True, exist_ok=True)
             (folder / safe).write_bytes(content)
+            to_pdf.keep_original(folder, file_name, original)
             agent = src["agent"]
             label = (self.acquirer.agents().get(agent) or {}).get("label", agent)
             self._log(case, "source_document", session, source=source_id, file=safe, size=len(content))
@@ -692,9 +713,45 @@ class FlowService:
             src_state = ((case.get("acquisition") or {}).get("sources") or {}).get(source_id)
             if src_state:
                 src_state.update(status="reading", documents=[*(src_state.get("documents") or []), safe])
+            # documents dropped before Generate CAM: the agents have not run at all yet, so every agent runs now (APIs
+            # too), not only this document's; otherwise sources no document covers would never be gathered
+            first = (case.get("acquisition") or {}).get("state") == "pending"
+            if first:
+                case["acquisition"] = {**case["acquisition"], "state": "running", "started_at": self._stamp()}
             self._save(case)
-        only = {agent} | ({"compliance"} if agent == "identity" else set())
+        only = None if first else {agent} | ({"compliance"} if agent == "identity" else set())
         self._start_acquire(case_id, only)
+        return self._require(case_id)
+
+    def remove_source_document(self, case_id: str, session: dict, source_id: str, file_name: str) -> dict:
+        """The RM takes back a document filed under the wrong source (or the wrong file): it is moved aside (kept
+        in _removed/, not deleted) and the source's agent reads what is left."""
+        with self._lock:
+            case = self._require(case_id)
+            if self._at_stage(case, session)["id"] != self.stages()[0]["id"]:
+                raise ForbiddenError("Data source documents are changed at Prospect Origination")
+            if not case.get("is_prospect") or not self.acquirer or not self.documents_root:
+                raise InvalidRequestError("Documents are removed from a new prospect's data sources")
+            src = next((s for s in self.acquirer.sources() if s["id"] == source_id), None)
+            src_state = ((case.get("acquisition") or {}).get("sources") or {}).get(source_id)
+            if not src or not src.get("upload") or not src_state:
+                raise NotFoundError(f"No document is taken for data source {source_id}")
+            safe = Path(file_name or "").name
+            if safe not in (src_state.get("documents") or []):
+                raise NotFoundError(f"{safe} is not filed under {src['label']}")
+            folder = self.documents_root / case["entity_id"] / src["upload"]["category"]
+            path = folder / safe
+            if path.is_file():
+                aside = folder / "_removed"
+                aside.mkdir(parents=True, exist_ok=True)
+                path.replace(aside / f"{self._stamp().replace(':', '').replace('-', '')}_{safe}")
+            src_state["documents"] = [d for d in src_state.get("documents") or [] if d != safe]
+            src_state["status"] = "reading"
+            self._log(case, "source_document_removed", session, source=source_id, file=safe)
+            self._say(case, f"{safe} removed from {src['label']}.")
+            agent = src["agent"]
+            self._save(case)
+        self._start_acquire(case_id, {agent} | ({"compliance"} if agent == "identity" else set()))
         return self._require(case_id)
 
     def upload_sources_auto(self, case_id: str, session: dict, files: list[tuple[str, bytes]]) -> dict:
@@ -706,34 +763,43 @@ class FlowService:
         with self._lock:
             case = self._require(case_id)
             if self._at_stage(case, session)["id"] != self.stages()[0]["id"]:
-                raise ForbiddenError("Data source documents are added at Origination")
+                raise ForbiddenError("Data source documents are added at Prospect Origination")
             if not self.acquirer:
                 raise InvalidRequestError("Data acquisition is not enabled")
+        from src.flow.acquire.classify import executed_pdf_at_sources
         takes = {s["id"]: s for s in self.acquirer.sources() if s.get("upload")}
-        placed, unsure = [], []
-        for name, content in files:
-            if not content.startswith(b"%PDF"):
-                unsure.append({"file": name, "why": "not a PDF"})
+        placed, unsure, refused = [], [], []
+        for name, original in files:
+            try:
+                _, content = self._as_pdf(name, original)
+            except InvalidRequestError as e:
+                unsure.append({"file": name, "why": str(e)})
                 continue
             with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
                 tmp.write(content)
                 tmp_path = Path(tmp.name)
             try:
-                sid = classify_pdf(tmp_path, name, set(takes))
+                executed = executed_pdf_at_sources(tmp_path, name)
+                sid = None if executed else classify_pdf(tmp_path, name, set(takes))
             finally:
                 tmp_path.unlink(missing_ok=True)
+            if executed:                 # an executed loan document: Credit Administration takes it, after sanction
+                refused.append({"file": name, "condition": executed,
+                                "why": "an executed loan document — it is uploaded at Post-sanction by Credit "
+                                       "Administration, not here"})
+                continue
             if not sid:
                 unsure.append({"file": name, "why": "could not tell which source it is"})
                 continue
-            self.upload_source(case_id, session, sid, name, content)
+            self.upload_source(case_id, session, sid, name, original)
             placed.append({"file": name, "source": sid, "label": takes[sid]["label"]})
-        return {"placed": placed, "unsure": unsure}
+        return {"placed": placed, "unsure": unsure, "refused": refused}
 
     def refresh_sources(self, case_id: str, session: dict) -> dict:
         with self._lock:
             case = self._require(case_id)
             if self._at_stage(case, session)["id"] != self.stages()[0]["id"]:
-                raise ForbiddenError("Data sources are refreshed at Origination")
+                raise ForbiddenError("Data sources are refreshed at Prospect Origination")
             if not case.get("is_prospect") or not self.acquirer:
                 raise InvalidRequestError("Data acquisition runs for new prospects")
             case["acquisition"] = {**(case.get("acquisition") or {}), "state": "running"}
@@ -772,7 +838,7 @@ class FlowService:
         with self._lock:
             case = self._require(case_id)
             if self._at_stage(case, session)["id"] != self.stages()[0]["id"]:
-                raise ForbiddenError("Data source documents are added at Origination")
+                raise ForbiddenError("Data source documents are added at Prospect Origination")
             if not self.acquirer or not self.documents_root:
                 raise InvalidRequestError("Data acquisition is not enabled")
             pack = self._test_pack(case)
@@ -905,13 +971,13 @@ class FlowService:
             case = self._require(case_id)
             st = self._at_stage(case, session)
             if st["id"] != self.stages()[0]["id"]:
-                raise ForbiddenError("Verification checks are explained at Origination")
+                raise ForbiddenError("Verification checks are explained at Prospect Origination")
             check = next((c for c in (case.get("acquisition") or {}).get("verification") or [] if c.get("id") == check_id), None)
             if not check:
                 raise NotFoundError(f"Verification check {check_id} not found")
             note = (note or "").strip()
             if not note:
-                raise InvalidRequestError("Say why the difference is acceptable — Underwriting and Sanction see it")
+                raise InvalidRequestError("Say why the difference is acceptable — Detailed Processing and Sanction Approvals see it")
             case.setdefault("verification_notes", {})[check_id] = {"by": session["user"]["name"], "at": self._stamp(),
                                                                    "note": note, "label": check["label"]}
             self._log(case, "verification_explained", session, check=check_id, label=check["label"], comment=note)
@@ -1305,7 +1371,7 @@ class FlowService:
             case = self._require(case_id)
             st = self._at_stage(case, session)
             if st["id"] not in ("rm", "credit_risk"):
-                raise ForbiddenError("The CAM is generated at Origination and re-run at Underwriting")
+                raise ForbiddenError("The CAM is generated at Prospect Origination and re-run at Detailed Processing")
             if self.jobs.running(case_id):
                 return self.cam_progress(case_id)
             if self._gathers_first(case):
@@ -1645,13 +1711,13 @@ class FlowService:
     # ── CAM: ingest the bank's CAM ───────────────────────────────────────────
 
     def upload_cam(self, case_id: str, session: dict, file_name: str, content: bytes) -> dict:
-        if not content or not content.startswith(b"%PDF"):
-            raise InvalidRequestError("Upload the CAM as a PDF")
+        original_name = file_name
+        file_name, content = self._as_pdf(file_name or "cam.pdf", content)   # a CAM in Word is read the same way
         with self._lock:
             case = self._require(case_id)
             st = self._at_stage(case, session)
             if st["id"] != "rm":
-                raise ForbiddenError("The CAM is ingested at Origination")
+                raise ForbiddenError("The CAM is ingested at Prospect Origination")
             if self.jobs.running(case_id):
                 raise ConflictError("A CAM is being generated — wait for it to finish")
             folder = self.files_root / case_id / "cam"
@@ -1659,6 +1725,8 @@ class FlowService:
             safe = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(file_name or "cam.pdf").name) or "cam.pdf"
             path = folder / safe
             path.write_bytes(content)
+            if original_name and Path(original_name).suffix.lower() != ".pdf":
+                self._log(case, "converted_to_pdf", session, file=original_name, as_pdf=safe)
             sheet = dpx.read_sheet(content)
             if sheet and sheet.get("entity_id") == case["entity_id"]:
                 found, how = self._from_sheet(sheet, content, safe), "sheet"
@@ -1928,7 +1996,7 @@ class FlowService:
                 who = d.get("skipped_by") or rm
                 note = f"Not provided — marked by {who}"
                 if past_underwriting:
-                    note += f"; accepted by {self.officer('credit_risk')} (Underwriting)"
+                    note += f"; accepted by {self.officer('credit_risk')} ({self.role_short('credit_risk')})"
                 out.append({"id": sp["id"], "label": sp["label"], "status": "not_provided",
                             "status_label": "Not provided", "note": note, "who": who})
             elif sp.get("agent_only"):
@@ -1975,7 +2043,7 @@ class FlowService:
                 raise InvalidRequestError(f"{sp0['label']} is normally calculated — say how you arrived at the figure")
         st = self._at_stage(case, session)
         if st["id"] not in ("rm", "credit_risk"):
-            raise ForbiddenError("Credit data fields are entered at Origination and overridden at Underwriting — "
+            raise ForbiddenError("Credit data fields are entered at Prospect Origination and overridden at Detailed Processing — "
                                  "return the proposal to change one")
         if (case.get("cam") or {}).get("state") != "ready":
             raise ConflictError("Generate or ingest the CAM first")
@@ -2074,14 +2142,14 @@ class FlowService:
     def _decide(self, case: dict, session: dict, change_id: str, decision: str, comment: str) -> dict:
         st = self._at_stage(case, session)
         if st["id"] != "sanction":
-            raise ForbiddenError("Underwriting overrides are reviewed by the Sanctioning Authority")
+            raise ForbiddenError("Credit Officer overrides are reviewed by the Sanctioning Authority")
         ch = next((c for c in case["changes"] if c["id"] == change_id), None)
         if not ch or ch["status"] not in ("pending", "accepted", "disputed"):
             raise NotFoundError("No such override to review")
         if decision not in ("accept", "dispute"):
             raise InvalidRequestError("Concur, or return with remarks")
         if decision == "dispute" and not comment.strip():
-            raise InvalidRequestError("Add remarks — Underwriting sees them when the proposal is returned")
+            raise InvalidRequestError("Add remarks — Detailed Processing sees them when the proposal is returned")
         ch.update({"status": "accepted" if decision == "accept" else "disputed", "decided_by": session["user"]["name"],
                    "decided_at": self._stamp(), "comment": comment.strip() or None})
         self._log(case, f"change_{decision}", session, change=change_id, datapoint=ch["dp"], comment=comment or None)
@@ -2185,7 +2253,7 @@ class FlowService:
             user = session["user"]
             if action == "propose":
                 if st["id"] not in ("rm", "credit_risk"):
-                    raise ForbiddenError("Mitigants are recorded at Origination or Underwriting")
+                    raise ForbiddenError("Mitigants are recorded at Prospect Origination or Detailed Processing")
                 if not mitigant.strip() or not justification.strip():
                     raise InvalidRequestError("Record both the mitigant and the justification")
                 d.update({"mitigant": mitigant.strip(), "justification": justification.strip(),
@@ -2199,9 +2267,9 @@ class FlowService:
                     raise ConflictError(f"{d['label']}: a failed hard rule is not deviable under policy — resolve it "
                                         f"(return for the missing evidence) or decline")
                 if action == "approve" and d["status"] != "proposed":
-                    raise ConflictError("Underwriting has not recorded a mitigant for this deviation yet")
+                    raise ConflictError("Detailed Processing has not recorded a mitigant for this deviation yet")
                 if action == "reject" and not comment.strip():
-                    raise InvalidRequestError("Add remarks — Underwriting sees them when the proposal is returned")
+                    raise InvalidRequestError("Add remarks — Detailed Processing sees them when the proposal is returned")
                 d.update({"status": "approved" if action == "approve" else "rejected", "decided_by": user["name"],
                           "decided_at": self._stamp(), "comment": comment.strip() or None})
             else:
@@ -2266,7 +2334,7 @@ class FlowService:
             if sp.get("engine") and src.get("kind") == "person" and (src.get("at") or "") >= since:
                 prev = (d.get("history") or [{}])[-1].get("value")
                 who = "You" if src.get("by") == asking["user"]["id"] else \
-                    f"{src.get('label', '').split(' · ')[0]} ({ROLE_SHORT.get(src.get('role'), src.get('role'))})"
+                    f"{src.get('label', '').split(' · ')[0]} ({self.role_short(src.get('role'))})"
                 parts.append(f"{who} changed {_plain(sp['label'])} from {dpx.display(sp, prev)} to "
                              f"{dpx.display(sp, d['value'])}")
         return ("; ".join(parts) + ".") if parts else ((case.get("cam") or {}).get("stale_reason") or "") + "."
@@ -2280,6 +2348,8 @@ class FlowService:
             case["ask"] = None
             return
         if prev and prev.get("kind") == want["kind"] and prev.get("ref") == want["ref"] and prev.get("stage") == case["stage"]:
+            if prev.get("text") != want["text"]:       # same question, newer facts (e.g. "2 of 7 met"): no new message
+                prev["text"] = want["text"]
             return
         if want.get("msg_kind", "ask") != "ask":
             last = next((m for m in reversed(case["chat"]) if m.get("from") == "agent" and m.get("stage") == case["stage"]),
@@ -2321,7 +2391,7 @@ class FlowService:
             if not self._missing(case, required_only=True) and not cam.get("stale"):
                 return {"kind": "none", "ref": "rm_ready", "msg_kind": "done",
                         "text": "All mandatory credit data fields are complete. Review the proposal and submit it "
-                                "for underwriting."}
+                                "for Detailed Processing."}
         elif stage == "credit_risk":
             pending = [sp for sp in dpx.specs() if (case["dp"].get(sp["id"]) or {}).get("status") == "skipped"
                        and sp["id"] not in offered]
@@ -2346,10 +2416,10 @@ class FlowService:
             if any(c["status"] == "disputed" for c in case["changes"]):
                 return {"kind": "none", "ref": "disputed", "msg_kind": "warn",
                         "text": "An override is returned with remarks, so Sanction stays disabled. Return the "
-                                "proposal to Underwriting, or concur if your view has changed."}
+                                "proposal to Detailed Processing, or concur if your view has changed."}
             if case["changes"]:
                 return {"kind": "none", "ref": "concurred", "msg_kind": "done",
-                        "text": "All underwriting overrides are concurred — Sanction is enabled."}
+                        "text": "All Credit Officer overrides are concurred — Sanction is enabled."}
         elif stage == "cad":
             return self._cad_question(case)
         return None
@@ -2398,7 +2468,7 @@ class FlowService:
         sp = dpx.spec(ch["dp"]) or {"type": ch.get("type"), "label": ch["label"]}
         what = f"{ch['period']} {_plain(ch['label'])}" if ch.get("period") else _plain(ch["label"])
         old = dpx.display(sp, ch["old"]) if ch["old"] not in (None, "") else "(not provided at Origination)"
-        text = f"Underwriting override by {ch['by_name']}: {what} {old} → {dpx.display(sp, ch['new'])}."
+        text = f"Credit Officer override by {ch['by_name']}: {what} {old} → {dpx.display(sp, ch['new'])}."
         return text + (f" Rationale: {ch['reason']}." if ch.get("reason") else " No rationale recorded.")
 
     def _enter_stage(self, case: dict, prev: dict, how: str, session: dict, comment: str = "") -> None:
@@ -2416,7 +2486,7 @@ class FlowService:
             self._ask_next(case)
             return
         pend = [c for c in case["changes"] if c["status"] == "pending"]
-        note = {"credit_risk": "", "sanction": f" with {len(pend)} underwriting override(s) for concurrence" if pend else "",
+        note = {"credit_risk": "", "sanction": f" with {len(pend)} Credit Officer override(s) for concurrence" if pend else "",
                 "cad": "", "disbursement": ""}.get(st["id"], "")
         self._say(case, f"Submitted to {to}{note}.", stage=prev["id"], kind="done")
         if st["id"] == "credit_risk":
@@ -2434,7 +2504,7 @@ class FlowService:
             self._say(case, f"Recommended for sanction by {who}: {case['borrower_name']} — "
                             f"{self._fac_text(case['facility'])}, recommended limit "
                             f"{dpx.display({'type': 'amount'}, self._value(case, 'recommended_cr') or None)}. "
-                      + (f"{len(pend)} underwriting override(s) need your concurrence before Sanction is enabled."
+                      + (f"{len(pend)} Credit Officer override(s) need your concurrence before Sanction is enabled."
                          if pend else "No overrides after Origination."))
             self._risk_note(case)
         elif st["id"] == "cad":
@@ -2669,7 +2739,7 @@ class FlowService:
                 return
             if low in RETURN_WORDS or low.startswith(("return", "dispute")):
                 case["ask"] = {"stage": case["stage"], "kind": "dispute_reason", "ref": ask["ref"],
-                               "text": "State your remarks — Underwriting sees them when the proposal is returned.",
+                               "text": "State your remarks — Detailed Processing sees them when the proposal is returned.",
                                "quick": []}
                 self._say(case, case["ask"]["text"], kind="ask")
                 return
@@ -2686,7 +2756,7 @@ class FlowService:
                 self._say(case, f"{cond['label']} stays open — upload a corrected document.", kind="warn")
                 self._ask_next(case)
                 return
-        if kind == "cond_doc" and low.startswith(("add demo", "demo")):
+        if kind == "cond_doc" and low.startswith(("add demo", "demo")) and self._demo_shortcuts():
             self._demo_documents(case, session)
             return
         if kind == "submit_release":
@@ -2789,7 +2859,7 @@ class FlowService:
                 goto = "sec-src"
             if state in ("none", "failed", "stopped") and not cam.get("ingested"):
                 parts.append("**The CAM has not been generated yet.** Open **Documents & CAM** and click **Generate "
-                             "CAM (AI)** (or **Ingest Bank CAM**)" + (" once the documents above are in" if need else "")
+                             "IP CAM** (or **Ingest Bank IP CAM**)" + (" once the documents above are in" if need else "")
                              + ". The credit data fields are filled from it; I will then ask for anything missing.")
                 goto = goto or "sec-cam"
             elif state == "running":
@@ -3106,9 +3176,9 @@ class FlowService:
                 pend = [c for c in case["changes"] if c["status"] == "pending"]
                 disp = [c for c in case["changes"] if c["status"] == "disputed"]
                 if pend:
-                    out.append(f"{len(pend)} underwriting override(s) awaiting concurrence")
+                    out.append(f"{len(pend)} Credit Officer override(s) awaiting concurrence")
                 if disp:
-                    out.append(f"{len(disp)} override(s) returned with remarks — return the proposal to Underwriting")
+                    out.append(f"{len(disp)} override(s) returned with remarks — return the proposal to Detailed Processing")
             elif g == "challenges_answered" and cam.get("state") == "ready":
                 todo = self._unanswered_high(case)
                 if todo:
@@ -3268,7 +3338,7 @@ class FlowService:
         resp = case.get("responses") or {}
         by = sorted({resp[a["id"]]["by"] for a in high if resp.get(a["id"], {}).get("by")})
         kept = [ln for ln in lines if not self._STALE_TERM.search(ln)]
-        kept.append(f"• {len(high)} high-severity risk challenge(s) decided at Underwriting"
+        kept.append(f"• {len(high)} high-severity risk challenge(s) decided at Detailed Processing"
                     + (f" by {', '.join(by)}" if by else "") + " — reasons in the record")
         return "\n".join(kept)
 
@@ -3340,7 +3410,7 @@ class FlowService:
                 return {"kind": "cond_doc", "ref": c["id"],
                         "text": f"{self._cp_progress(case)} Next: {c['label']} — upload the executed document "
                                 f"here, or against its row in **Conditions Precedent**.",
-                        "quick": ["Add demo signed documents"],
+                        "quick": ["Add demo signed documents"] if self._demo_shortcuts() else [],
                         "upload": {"condition": c["id"], "label": c["label"]},
                         "goto": {"target": "sec-cp", "row": c["id"], "label": "Go to condition"}}
         if cps and all(c["status"] in MET for c in cps) and "submit_release" not in offered:
@@ -3377,12 +3447,12 @@ class FlowService:
     def _can_cad(self, case: dict, session: dict, cond: dict) -> None:
         """CAD works the conditions at its stage; conditions subsequent also after release."""
         if session["user"]["role"] != "cad":
-            raise ForbiddenError("Conditions are handled by Credit Administration")
+            raise ForbiddenError("Conditions are handled at Post Sanction Processing")
         if case["status"] == "open" and case["stage"] == "cad":
             return
         if case["status"] == "disbursed" and cond["when"] == "subsequent":
             return
-        raise ConflictError("Conditions precedent are handled while the proposal is with Credit Administration")
+        raise ConflictError("Conditions precedent are handled while the proposal is at Post Sanction Processing")
 
     def upload_document(self, case_id: str, session: dict, condition_id: str, file_name: str, content: bytes,
                         demo: bool = False) -> dict:
@@ -3392,19 +3462,81 @@ class FlowService:
             self._save(case)
             return case
 
+    def upload_documents_auto(self, case_id: str, session: dict, files: list[tuple[str, bytes]],
+                              hint: Optional[str] = None) -> dict:
+        """Several executed documents at once: each is sorted to its condition by what it is (title, wording,
+        file name). ``hint`` is the condition Copilot asked for: a document that is not clearly another kind goes
+        there; one that clearly is another kind goes to its own condition, not the one asked for."""
+        import tempfile
+        from src.flow.acquire.classify import executed_pdf
+
+        placed, unsure, skipped = [], [], []
+        with self._lock:
+            case = self._require(case_id)
+            conds = {c["id"]: c for c in case.get("conditions") or []}
+            if not conds:
+                raise ConflictError("There are no conditions to upload documents against yet")
+            if session["user"]["role"] != "cad":
+                raise ForbiddenError("Conditions are handled at Post Sanction Processing")
+            if not ((case["status"] == "open" and case["stage"] == "cad") or case["status"] == "disbursed"):
+                raise ConflictError("Conditions precedent are handled while the proposal is at Post Sanction Processing")
+            open_ids = {c["id"] for c in conds.values()
+                        if c["status"] not in ("not_applicable", "confirmed", "auto")
+                        and (case["status"] == "open" or c["when"] == "subsequent")}
+            for name, original in files:
+                try:
+                    _, content = self._as_pdf(name, original)
+                except InvalidRequestError as e:
+                    unsure.append({"file": name, "why": str(e)})
+                    continue
+                with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+                    tmp.write(content)
+                    tmp_path = Path(tmp.name)
+                try:
+                    cid = executed_pdf(tmp_path, name)
+                finally:
+                    tmp_path.unlink(missing_ok=True)
+                if cid is None and hint in open_ids:
+                    cid = hint
+                if cid is None:
+                    unsure.append({"file": name, "why": "could not tell which condition it is for"})
+                    continue
+                if cid not in open_ids:
+                    label = conds[cid]["label"] if cid in conds else cid
+                    skipped.append({"file": name, "condition": cid, "label": label,
+                                    "why": "already met" if cid in conds else "not a condition of this sanction"})
+                    continue
+                try:
+                    cond = self._upload(case, session, cid, name, original, False, announce=False)
+                except (ConflictError, ForbiddenError, InvalidRequestError) as e:
+                    unsure.append({"file": name, "why": str(e)})
+                    continue
+                placed.append({"file": name, "condition": cid, "label": cond["label"], "ok": cond["status"] == "verified"})
+            if placed:
+                review = [p for p in placed if not p["ok"]]
+                self._say(case, f"{len(placed)} executed document(s) filed against their conditions"
+                          + (f"; {len(review)} need your verification ({', '.join(p['label'] for p in review)})"
+                             if review else ", all verified by the agent")
+                          + "." + (f" {self._cp_progress(case)}" if case["status"] == "open" else ""), stage="cad")
+                if case["status"] == "open":
+                    self._ask_next(case)
+                self._save(case)
+        return {"placed": placed, "unsure": unsure, "skipped": skipped}
+
     def _upload(self, case: dict, session: dict, condition_id: str, file_name: str, content: bytes,
                 demo: bool, announce: bool) -> dict:
         cond = self._cond(case, condition_id)
         self._can_cad(case, session, cond)
         if cond["status"] == "not_applicable":
             raise ConflictError(f"{cond['label']} is not applicable to this sanction")
-        if not content or not content.startswith(b"%PDF"):
-            raise InvalidRequestError("Upload the document as a PDF")
+        original, original_name = content, file_name or "document.pdf"
+        file_name, content = self._as_pdf(original_name, content)
         folder = self.files_root / case["case_id"] / "documents"
         folder.mkdir(parents=True, exist_ok=True)
         safe = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(file_name or "document.pdf").name) or "document.pdf"
         path = folder / f"{condition_id}__{safe}"
         path.write_bytes(content)
+        to_pdf.keep_original(folder, f"{condition_id}__{Path(original_name).name}", original)
         check = self._check_document(case, cond, content)
         cond["documents"].append({"name": safe, "path": str(path), "at": self._stamp(),
                                   "by": session["user"]["name"], "check": check, "demo": demo})
@@ -3449,6 +3581,8 @@ class FlowService:
             return case
 
     def demo_documents(self, case_id: str, session: dict) -> dict:
+        if not self._demo_shortcuts():
+            raise ForbiddenError("Demo documents are switched off on this server")
         with self._lock:
             case = self._require(case_id)
             self._demo_documents(case, session)
@@ -3510,7 +3644,7 @@ class FlowService:
             case = self._require(case_id)
             st = self._at_stage(case, session)
             if st["id"] != "cad":
-                raise ForbiddenError("The disbursement request is prepared by Credit Administration")
+                raise ForbiddenError("The disbursement request is prepared at Post Sanction Processing")
             d = case["drawdown"]
             if amount_cr not in (None, ""):
                 amount = float(amount_cr)
@@ -3551,7 +3685,7 @@ class FlowService:
              "detail": f"{_cr(d.get('amount_cr'))} of {_cr(s.get('limit_cr'))}"},
             {"id": "kyc", "label": "KYC compliant", "ok": bool(kyc) and kyc["status"] in MET + ("not_applicable",),
              "detail": (kyc.get("basis") or kyc["status"]) if kyc else "not in the conditions"},
-            {"id": "no_open_disputes", "label": "All underwriting overrides concurred",
+            {"id": "no_open_disputes", "label": "All Credit Officer overrides concurred",
              "ok": not any(c["status"] in ("pending", "disputed") for c in case.get("changes") or []),
              "detail": self._concurred_text(case.get("changes") or [])},
             {"id": "account", "label": "Beneficiary account validated", "ok": bool(d.get("account")),
@@ -3562,7 +3696,7 @@ class FlowService:
     def _concurred_text(changes: list) -> str:
         """The overrides check in words: "No overrides were made" rather than "0 concurred"."""
         if not changes:
-            return "No overrides were made at Underwriting"
+            return "No overrides were made at Detailed Processing"
         done = sum(1 for c in changes if c["status"] == "accepted")
         return f"{done} of {len(changes)} override(s) concurred by the Sanctioning Authority"
 
@@ -3588,7 +3722,7 @@ class FlowService:
         for h in case.get("stage_history") or []:
             end = datetime.fromisoformat(h["left"]) if h.get("left") else self.now()
             spent[h["stage"]] = spent.get(h["stage"], 0) + max((end - datetime.fromisoformat(h["entered"])).total_seconds(), 0)
-        chain = [{"id": s["id"], "label": s["label"], "short": s.get("short") or s["label"], "who": self.officer(s["id"]),
+        chain = [{"id": s["id"], "role": s["role"], "label": s["label"], "short": s.get("short") or s["label"], "who": self.officer(s["id"]),
                   "seconds": int(spent.get(s["id"], 0)) if s["id"] in spent else None,
                   "state": ("done" if (i < idx or case["status"] == "disbursed") else
                             "current" if i == idx and case["status"] == "open" else
@@ -3649,7 +3783,7 @@ class FlowService:
                   "by_agent": sum(1 for v in case["dp"].values() if v.get("status") == "filled"
                                   and (v.get("source") or {}).get("kind") in ("engine", "upload", "record")),
                   "by_person": sum(by_role.values()),
-                  "by_role": [{"role": r, "label": self.role_label(r), "short": ROLE_SHORT.get(r, r), "count": n}
+                  "by_role": [{"role": r, "label": self.role_label(r), "short": self.role_short(r), "count": n}
                               for r, n in by_role.items()],
                   "skipped": sum(1 for v in case["dp"].values() if v.get("status") == "skipped"),
                   "missing": len(self._missing(case))}
@@ -3679,6 +3813,7 @@ class FlowService:
         out.update({"stage_label": st["label"], "chain": chain, "is_mine": is_mine, "my_stage": my_stage,
                     "acquisition": self._acq_view(case),
                     "can_sources": is_mine and st["id"] == self.stages()[0]["id"] and bool(case.get("acquisition")),
+                    "demo_shortcuts": self._demo_shortcuts(),
                     "test_pack": self._test_pack_view(case, is_mine and st["id"] == self.stages()[0]["id"]),
                     "can_generate": self._can_generate(case) or (self._gathers_first(case) and not self._acq_running(case)),
                     "generate_blocker": None if self._can_generate(case) or self._gathers_first(case)

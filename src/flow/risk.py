@@ -526,7 +526,7 @@ def plan(stage: str, available: list[str], risk: Optional[dict], against: list[d
         pend = [d for d in reg if d["deviable"] and d["status"] == "proposed"]
         if pend:
             steps.append(f"Approve or reject {len(pend)} deviation(s) in the **Deviation Register**, with "
-                         f"Underwriting's mitigants: " + "; ".join(d["label"] for d in pend[:3]) + ".")
+                         f"the Credit Officer's mitigants: " + "; ".join(d["label"] for d in pend[:3]) + ".")
             buttons.append({"kind": "goto", "label": "Go to the Deviation Register", "target": "sec-dev"})
 
     open_ = [a for a in against if a["id"] not in responses]
@@ -584,7 +584,7 @@ def plan(stage: str, available: list[str], risk: Optional[dict], against: list[d
                         "prefill": f"Declined: the CAM engine recommends {risk['label']}"
                                    + (" — " + "; ".join(a["title"] for a in shown) if shown else "") + "."})
     if no_decline:
-        tail.append("You cannot decline at this stage: Underwriting and the Sanctioning Authority decide. If the "
+        tail.append("You cannot decline at this stage: Detailed Processing and the Sanctioning Authority decide. If the "
                     "proposal will not go ahead, **Withdraw** (next to the submit button), with the reason.")
         if can_withdraw:
             buttons.append({"kind": "withdraw", "label": "Withdraw this proposal"})

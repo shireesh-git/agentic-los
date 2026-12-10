@@ -20,9 +20,9 @@
     <aside class="login-brand">
       <div class="brand-mark lg"><svg viewBox="0 0 64 64" width="44" height="44"><path d="M18 40V24l14-8 14 8v16l-14 8z" fill="none" stroke="#c8a24a" stroke-width="4"/></svg></div>
       <h1 x-text="dir.product_name"></h1>
-      <p class="lead">AI-assisted corporate lending: CAM generation, credit underwriting, sanction, credit administration and disbursement on one governed platform.</p>
+      <p class="lead">AI-assisted corporate lending: IP CAM generation, detailed processing, sanction approvals, post sanction processing and disbursement on one governed platform.</p>
       <ul class="assurances">
-        <li><span x-html="icon('shield')"></span> Maker-checker and DoFP-aligned approvals</li>
+        <li><span x-html="icon('shield')"></span> Maker-checker and approval authority matrix aligned policy approvals</li>
         <li><span x-html="icon('doc')"></span> Field-level provenance and full audit trail</li>
         <li><span x-html="icon('spark')"></span> AI proposes; named officers decide</li>
       </ul>
@@ -35,7 +35,7 @@
         <template x-for="u in dir.users" :key="u.id">
           <button class="ws" @click="signIn(u)">
             <span class="avatar" x-text="initials(u.name)"></span>
-            <span class="ws-text"><strong x-text="u.workspace"></strong><span x-text="u.name + ' · ' + u.role_label"></span><small x-text="u.unit"></small></span>
+            <span class="ws-text"><strong x-text="u.workspace"></strong><span x-text="u.name + ' · ' + u.role_label"></span><small class="ws-also" x-text="u.also_accessible_to ? 'Also accessible to: ' + u.also_accessible_to : ' '"></small></span>
             <span class="ws-go" x-html="icon('arrow')"></span>
           </button>
         </template>
@@ -470,7 +470,7 @@
                 </span>
               </div>
               <p class="muted sm" x-show="(c.checks?.items || []).some(i => i.open && i.status === 'not_verified')">
-                <b>Not verified</b> means no bureau, MCA or RBI / CIC list data is connected for this borrower, so the check could not run — it is not a finding against the borrower. To clear one: look it up yourself (bureau report, MCA21, the RBI and CIC lists) and <b>Record verification</b> with what you saw; or <b>Proceed with justification</b> if it cannot be obtained now. Underwriting and the Sanctioning Authority see your note.</p>
+                <b>Not verified</b> means no bureau, MCA or RBI / CIC list data is connected for this borrower, so the check could not run — it is not a finding against the borrower. To clear one: look it up yourself (bureau report, MCA21, the RBI and CIC lists) and <b>Record verification</b> with what you saw; or <b>Proceed with justification</b> if it cannot be obtained now. Detailed Processing and the Sanctioning Authority see your note.</p>
               <div class="table-wrap" x-show="c.checks?.open || expanded.checks"><table class="tbl">
                 <thead><tr><th>Check</th><th>Result</th><th>Finding · source</th><th>Evidence that clears it</th></tr></thead>
                 <tbody>
@@ -752,7 +752,7 @@
             <section class="card" id="sec-dev" x-show="(c.register || []).length && c.cam.state === 'ready'" :class="{focus: c.is_mine && devTodo().length}">
               <div class="card-h"><h3><span x-html="icon('layers')"></span> Deviation Register</h3>
                 <span class="muted sm" x-text="(c.register || []).filter(d => d.status === 'approved').length + ' of ' + (c.register || []).length + ' approved · authority: ' + ((c.register || [])[0]?.authority || '')"></span></div>
-              <p class="muted sm">Every point where this proposal breaks the bank's credit policy. The bank can still lend, but only as a recorded exception: Underwriting proposes a mitigant and the reason for each breach, and the authority named here approves or rejects it. Sanction stays disabled until each one is approved. Each step is kept in the audit trail, for internal audit and RBI inspection.</p>
+              <p class="muted sm">Every point where this proposal breaks the bank's credit policy. The bank can still lend, but only as a recorded exception: Detailed Processing proposes a mitigant and the reason for each breach, and the authority named here approves or rejects it. Sanction stays disabled until each one is approved. Each step is kept in the audit trail, for internal audit and RBI inspection.</p>
               <div class="table-wrap"><table class="tbl">
                 <thead><tr><th>Breach</th><th>Policy</th><th>Mitigant · justification</th><th>Status</th><th></th></tr></thead>
                 <tbody>
@@ -778,7 +778,7 @@
 
             <!-- underwriting overrides: the Sanctioning Authority concurs -->
             <section class="card" id="sec-ovr" x-show="c.changes.filter(x => x.status !== 'superseded').length" :class="{focus: c.stage === 'sanction' && c.is_mine}">
-              <div class="card-h"><h3><span x-html="icon('alert')"></span> Underwriting Overrides</h3><span class="muted sm">Each requires the Sanctioning Authority’s concurrence</span></div>
+              <div class="card-h"><h3><span x-html="icon('alert')"></span> Credit Officer Overrides</h3><span class="muted sm">Each requires the Sanctioning Authority’s concurrence</span></div>
               <div class="table-wrap"><table class="tbl">
                 <thead><tr><th>Field</th><th class="r">Before</th><th class="r">After</th><th>Rationale</th><th>Status</th><th></th></tr></thead>
                 <tbody>
@@ -800,7 +800,7 @@
                 </tbody>
               </table></div>
             </section>
-            <div class="empty pane-empty" x-show="!riskAny()">No key risk challenges, deviations or underwriting overrides on this proposal.</div>
+            <div class="empty pane-empty" x-show="!riskAny()">No key risk challenges, deviations or Credit Officer overrides on this proposal.</div>
           </div>
           </template>
 
@@ -816,17 +816,17 @@
               <div class="cam-choose" x-show="c.cam.state === 'none' && c.can_cam && !c.cam.pending">
                 <button class="choice" @click="generate()" :disabled="busy || !c.can_generate">
                   <span class="ch-ic" x-html="icon('spark', 22)"></span>
-                  <strong>Generate CAM (AI)</strong>
+                  <strong>Generate IP CAM</strong>
                   <span x-text="c.gathers_first ? 'Step 1: the data agents gather the borrower’s data (identity and registry, annual reports, bureau, bank, GST, compliance, market). Step 2: the CAM engine analyses it and writes the CAM' : c.can_generate ? 'CAM engine: 7 analysis agents (including the auditor’s report and notes reader), a Decision Summary built from data and ' + (c.cam_sections || 8) + ' AI-written sections' : (c.generate_blocker || 'Requires financial statements on record')"></span>
                 </button>
                 <label class="choice">
                   <span class="ch-ic" x-html="icon('upload', 22)"></span>
-                  <strong>Ingest Bank CAM</strong>
-                  <span>PDF — the CAM intake agent maps sections, labels and figures with page references</span>
-                  <input type="file" accept="application/pdf" hidden @change="uploadCam($event)">
+                  <strong>Ingest Bank IP CAM</strong>
+                  <span>PDF or Word — the CAM intake agent maps sections, labels and figures with page references</span>
+                  <input type="file" accept=".bmp,.csv,.doc,.docm,.docx,.dotx,.eml,.gif,.htm,.html,.jfif,.jpeg,.jpg,.json,.log,.md,.odp,.ods,.odt,.pdf,.png,.ppsx,.ppt,.pptx,.rtf,.text,.tif,.tiff,.tsv,.txt,.webp,.xls,.xlsm,.xlsx,.xltx,.xml" hidden @change="uploadCam($event)">
                 </label>
               </div>
-              <p class="muted" x-show="c.cam.state === 'none' && !c.can_cam">Awaiting the CAM from Origination.</p>
+              <p class="muted" x-show="c.cam.state === 'none' && !c.can_cam">Awaiting the CAM from Prospect Origination.</p>
               <p class="muted sm" x-show="msg" x-text="msg"></p>
 
 
@@ -929,13 +929,14 @@
             </section>
 
             <!-- data sources: acquisition agents, API first, documents where an API is not connected -->
-            <section class="card" id="sec-src" x-show="c.acquisition && c.acquisition.state !== 'pending'" :class="{focus: c.can_sources && c.cam_prep?.state === 'needs_data', 'drop-on': dropOn}"
+            <section class="card" id="sec-src" x-show="c.acquisition && (c.acquisition.state !== 'pending' || c.can_sources)" :class="{focus: c.can_sources && c.cam_prep?.state === 'needs_data', 'drop-on': dropOn}"
                      @dragover.prevent="c.can_sources && (dropOn = true)" @dragleave.self="dropOn = false" @drop.prevent="dropOn = false; c.can_sources && autoUpload($event.dataTransfer.files)">
               <div class="card-h">
                 <h3><span x-html="icon('layers')"></span> Data Sources</h3>
                 <span class="tag" :class="srcTag().cls" x-text="srcTag().text"></span>
               </div>
-              <div class="src-sum" x-show="c.acquisition">
+              <p class="muted sm" x-show="c.acquisition?.state === 'pending'">Drop the borrower’s documents now, or choose <b>Generate IP CAM</b> above: the data agents first fetch what they can through APIs, then ask for what is missing.</p>
+              <div class="src-sum" x-show="c.acquisition && c.acquisition.state !== 'pending'">
                 <span><b class="num" x-text="c.acquisition?.counts?.api_live"></b> live APIs</span>
                 <span><b class="num" x-text="c.acquisition?.counts?.fetched"></b> fetched via API</span>
                 <span><b class="num" x-text="c.acquisition?.counts?.read"></b> read from documents</span>
@@ -946,8 +947,8 @@
               <!-- drop all the borrower's documents at once: each is sorted to its source -->
               <label class="dropzone" x-show="c.can_sources" :class="{busy: busy}">
                 <span x-html="icon('upload', 18)"></span>
-                <span><b>Drop the borrower’s documents here</b>, or <u>choose files</u> — each PDF is sorted to its source automatically.</span>
-                <input type="file" accept="application/pdf" multiple hidden @change="autoUpload($event.target.files); $event.target.value = ''">
+                <span><b>Drop the borrower’s documents here</b>, or <u>choose files</u> (PDF, Word, Excel, images …) — each is sorted to its source automatically.</span>
+                <input type="file" accept=".bmp,.csv,.doc,.docm,.docx,.dotx,.eml,.gif,.htm,.html,.jfif,.jpeg,.jpg,.json,.log,.md,.odp,.ods,.odt,.pdf,.png,.ppsx,.ppt,.pptx,.rtf,.text,.tif,.tiff,.tsv,.txt,.webp,.xls,.xlsm,.xlsx,.xltx,.xml" multiple hidden @change="autoUpload($event.target.files); $event.target.value = ''">
               </label>
               <div class="test-pack" x-show="c.test_pack && (c.test_pack.loaded || (c.acquisition?.state === 'done' && c.acquisition?.counts?.needed))">
                 <span x-html="icon('doc')"></span>
@@ -959,11 +960,11 @@
                 <span x-text="srcAll().length - srcNeeds().length + ' of ' + srcAll().length + ' sources are in. ' + (srcShowAll ? 'Showing all.' : 'Showing the ' + srcNeeds().length + ' that need you.')"></span>
                 <button class="linkbtn" @click="srcShowAll = !srcShowAll" x-text="srcShowAll ? 'Show only what needs me' : 'Show all ' + srcAll().length"></button>
               </div>
-              <div class="src-filter ok" x-show="!srcNeeds().length && srcAll().length && !srcShowAll">
+              <div class="src-filter ok" x-show="c.acquisition?.state !== 'pending' && !srcNeeds().length && srcAll().length && !srcShowAll">
                 <span x-html="icon('check', 14)"></span><span x-text="'All ' + srcAll().length + ' sources are in.'"></span>
                 <button class="linkbtn" @click="srcShowAll = true">Show them</button>
               </div>
-              <div class="agents" x-show="srcShowAll || srcNeeds().length">
+              <div class="agents" x-show="c.acquisition?.state !== 'pending' && (srcShowAll || srcNeeds().length)">
                 <template x-for="g in (c.acquisition?.groups || []).filter(g => srcShowAll || g.sources.some(x => srcNeedsMe(x)))" :key="g.agent">
                   <div class="agent" :class="'ag-' + (g.lane.status || 'waiting')">
                     <div class="ag-h">
@@ -977,27 +978,30 @@
                           <span class="tag sm" :class="srcStatus(s).cls" x-text="srcStatus(s).text"></span>
                         </div>
                         <div class="src-meta">
-                          <span class="mode" :class="s.mode === 'api' ? 'live' : 'off'" :title="s.mode_reason || ''" x-text="s.mode === 'api' ? 'API · live' : 'API inactive'"></span>
+                          <span class="mode" :class="s.mode === 'api' && s.status !== 'failed' ? 'live' : 'off'" :title="s.mode_reason || ''" x-text="s.mode !== 'api' ? 'API inactive' : s.status === 'failed' ? 'API · not responding' : 'API · live'"></span>
                           <span x-text="s.provider"></span>
                           <span class="req" x-show="s.requirement && s.requirement !== 'not_required'" :title="s.basis" x-text="s.requirement === 'required' ? 'Required' : 'Recommended'"></span>
                         </div>
                         <div class="src-sm" x-show="s.summary" x-text="s.summary"></div>
-                        <div class="src-err" x-show="s.error && s.status !== 'fetched' && s.status !== 'read'" x-text="s.error"></div>
+                        <div class="src-err" x-show="s.error && s.status !== 'fetched' && s.status !== 'read'" x-text="srcErr(s)"></div>
                         <div class="src-err muted" x-show="s.api_error && s.status === 'read'" x-text="'API: ' + s.api_error + ' — read from the document instead'"></div>
                         <div class="src-act">
                           <a class="lnk" x-show="['fetched', 'read', 'match'].includes(s.status)" @click="openSource(s)">View record</a>
                           <label class="btn sm ghost" x-show="s.upload && c.can_sources">
                             <span x-html="icon('upload')"></span> <span x-text="['read', 'fetched'].includes(s.status) ? 'Replace' : 'Upload'"></span>
-                            <input type="file" accept="application/pdf" hidden :multiple="!!s.upload?.multiple" @change="uploadSource(s.id, $event)">
+                            <input type="file" accept=".bmp,.csv,.doc,.docm,.docx,.dotx,.eml,.gif,.htm,.html,.jfif,.jpeg,.jpg,.json,.log,.md,.odp,.ods,.odt,.pdf,.png,.ppsx,.ppt,.pptx,.rtf,.text,.tif,.tiff,.tsv,.txt,.webp,.xls,.xlsm,.xlsx,.xltx,.xml" hidden :multiple="!!s.upload?.multiple" @change="uploadSource(s.id, $event)">
                           </label>
-                          <span class="muted sm" x-show="(s.documents || []).length" x-text="(s.documents || []).join(', ')"></span>
+                          <span class="muted sm" x-show="(s.documents || []).length && !c.can_sources" x-text="(s.documents || []).join(', ')"></span>
+                          <template x-for="d in (c.can_sources ? (s.documents || []) : [])" :key="d">
+                            <span class="doc-chip"><span x-text="d"></span><button class="linkbtn" title="Remove this document from the source" :aria-label="'Remove ' + d" @click="removeSourceDoc(s, d)" :disabled="busy">×</button></span>
+                          </template>
                         </div>
                       </div>
                     </template>
                   </div>
                 </template>
               </div>
-              <div class="verify" x-show="(c.acquisition?.verification || []).length">
+              <div class="verify" id="sec-verify" x-show="(c.acquisition?.verification || []).length">
                 <div class="vf-h"><strong>Verification agent</strong><span class="muted sm">Cross-checks between sources</span></div>
                 <template x-for="v in c.acquisition?.verification || []" :key="v.id">
                   <div class="vf" :class="'vf-' + v.status">
@@ -1028,12 +1032,18 @@
               </div>
             </section>
 
-            <section class="card" id="sec-cp" x-show="c.sanction">
+            <section class="card" id="sec-cp" x-show="c.sanction" :class="{'drop-on': cpDropOn}"
+                     @dragover.prevent="c.can_conditions && (cpDropOn = true)" @dragleave.self="cpDropOn = false" @drop.prevent="cpDropOn = false; c.can_conditions && autoUploadDocs($event.dataTransfer.files)">
               <div class="card-h">
                 <h3><span x-html="icon('check')"></span> Conditions Precedent <span class="count-pill" x-text="cpMet() + ' / ' + cpCount() + ' met'"></span></h3>
-                <button class="btn ghost sm" x-show="c.is_mine && c.stage === 'cad'" @click="demoDocs()" :disabled="busy">Add demo executed documents</button>
+                <button class="btn ghost sm" x-show="c.demo_shortcuts && c.is_mine && c.stage === 'cad'" @click="demoDocs()" :disabled="busy">Add demo executed documents</button>
               </div>
-              <p class="muted sm" x-show="c.is_mine && c.stage === 'cad'">Upload each executed document against its condition (Upload, right). The agent checks it names the borrower and is the right kind of document; confirm what it cannot verify, such as signatures and stamps.</p>
+              <p class="muted sm" x-show="c.is_mine && c.stage === 'cad'">The agent checks each executed document names the borrower and is the right kind of document; confirm what it cannot verify, such as signatures and stamps.</p>
+              <label class="dropzone" x-show="c.can_conditions" :class="{busy: busy}">
+                <span x-html="icon('upload', 18)"></span>
+                <span><b>Drop all the executed documents here</b>, or <u>choose files</u> — each is filed against its condition automatically (or use Upload on a row).</span>
+                <input type="file" accept=".bmp,.csv,.doc,.docm,.docx,.dotx,.eml,.gif,.htm,.html,.jfif,.jpeg,.jpg,.json,.log,.md,.odp,.ods,.odt,.pdf,.png,.ppsx,.ppt,.pptx,.rtf,.text,.tif,.tiff,.tsv,.txt,.webp,.xls,.xlsm,.xlsx,.xltx,.xml" multiple hidden @change="autoUploadDocs($event.target.files); $event.target.value = ''">
+              </label>
               <div class="table-wrap"><table class="tbl">
                 <thead><tr><th>Condition</th><th>Status</th><th>Evidence · agent check</th><th></th></tr></thead>
                 <tbody>
@@ -1051,7 +1061,7 @@
                       <td class="r nowrap">
                         <template x-if="c.can_conditions && c.status === 'open' && !['not_applicable', 'auto'].includes(k.status)">
                           <span>
-                            <label class="btn ghost sm"><span x-html="icon('upload')"></span> Upload<input type="file" accept="application/pdf" hidden @change="uploadDoc(k.id, $event)"></label>
+                            <label class="btn ghost sm"><span x-html="icon('upload')"></span> Upload<input type="file" accept=".bmp,.csv,.doc,.docm,.docx,.dotx,.eml,.gif,.htm,.html,.jfif,.jpeg,.jpg,.json,.log,.md,.odp,.ods,.odt,.pdf,.png,.ppsx,.ppt,.pptx,.rtf,.text,.tif,.tiff,.tsv,.txt,.webp,.xls,.xlsm,.xlsx,.xltx,.xml" hidden @change="uploadDoc(k.id, $event)"></label>
                             <button class="btn ghost sm" x-show="!['confirmed', 'verified'].includes(k.status)" @click="confirmCond(k)">Confirm</button>
                             <button class="btn ghost sm" x-show="k.status !== 'open'" @click="reopenCond(k)">Re-open</button>
                           </span>
@@ -1073,7 +1083,7 @@
                       <td class="sm"><template x-for="(d, di) in k.documents" :key="di"><div><a :href="link('/conditions/' + k.id + '/document/' + di)" target="_blank" x-text="d.name"></a> <span class="muted" x-text="'— ' + d.check.note"></span></div></template></td>
                       <td class="r nowrap">
                         <template x-if="c.can_conditions && c.status === 'disbursed'"><span>
-                          <label class="btn ghost sm"><span x-html="icon('upload')"></span> Upload<input type="file" accept="application/pdf" hidden @change="uploadDoc(k.id, $event)"></label>
+                          <label class="btn ghost sm"><span x-html="icon('upload')"></span> Upload<input type="file" accept=".bmp,.csv,.doc,.docm,.docx,.dotx,.eml,.gif,.htm,.html,.jfif,.jpeg,.jpg,.json,.log,.md,.odp,.ods,.odt,.pdf,.png,.ppsx,.ppt,.pptx,.rtf,.text,.tif,.tiff,.tsv,.txt,.webp,.xls,.xlsm,.xlsx,.xltx,.xml" hidden @change="uploadDoc(k.id, $event)"></label>
                           <button class="btn ghost sm" x-show="!['confirmed', 'verified'].includes(k.status)" @click="confirmCond(k)">Confirm</button>
                         </span></template>
                       </td>
@@ -1171,8 +1181,8 @@
                           </template>
                         </div>
                         <div class="msg-acts" x-show="m.goto || (m.offer && c.is_mine && c.status === 'open')">
-                          <label class="btn sm primary" x-show="m.offer === 'upload' && c.can_sources"><span x-html="icon('upload')"></span> Upload documents<input type="file" accept="application/pdf" multiple hidden @change="autoUpload($event.target.files); $event.target.value = ''"></label>
-                          <button class="btn sm primary" x-show="m.offer === 'generate' && c.can_generate && c.cam.state !== 'running'" @click="generate()" :disabled="busy"><span x-html="icon('spark')"></span> Generate CAM</button>
+                          <label class="btn sm primary" x-show="m.offer === 'upload' && c.can_sources"><span x-html="icon('upload')"></span> Upload documents<input type="file" accept=".bmp,.csv,.doc,.docm,.docx,.dotx,.eml,.gif,.htm,.html,.jfif,.jpeg,.jpg,.json,.log,.md,.odp,.ods,.odt,.pdf,.png,.ppsx,.ppt,.pptx,.rtf,.text,.tif,.tiff,.tsv,.txt,.webp,.xls,.xlsm,.xlsx,.xltx,.xml" multiple hidden @change="autoUpload($event.target.files); $event.target.value = ''"></label>
+                          <button class="btn sm primary" x-show="m.offer === 'generate' && c.can_generate && c.cam.state !== 'running'" @click="generate()" :disabled="busy"><span x-html="icon('spark')"></span> Generate IP CAM</button>
                           <button class="btn sm ghost" x-show="m.goto" @click="goToTarget(m.goto)" x-text="m.goto?.label"></button></div>
                         <div class="msg-acts" x-show="(m.actions || []).length && c.is_mine && c.status === 'open'">
                           <template x-for="(x, xi) in (m.actions || []).filter(x => allowed(x))" :key="xi">
@@ -1196,7 +1206,7 @@
                 <button class="btn sm" :class="qr.startsWith('Yes') || qr === 'Concur' || qr === c.ask?.suggested ? 'primary' : 'ghost'" @click="send(qr)">
                   <span x-text="qr"></span><span class="sugg-b" x-show="qr === c.ask?.suggested">Suggested</span></button>
               </template>
-              <label class="btn sm ghost" x-show="['cond_doc', 'source_doc'].includes(c.ask?.kind)"><span x-html="icon('upload')"></span> <span x-text="c.ask?.kind === 'cond_doc' ? 'Upload here' : 'Upload document'"></span><input type="file" accept="application/pdf" hidden :multiple="c.ask?.kind === 'source_doc'" @change="chatUpload($event)"></label>
+              <label class="btn sm ghost" x-show="['cond_doc', 'source_doc'].includes(c.ask?.kind)"><span x-html="icon('upload')"></span> <span x-text="c.ask?.kind === 'cond_doc' ? 'Upload here' : 'Upload document'"></span><input type="file" accept=".bmp,.csv,.doc,.docm,.docx,.dotx,.eml,.gif,.htm,.html,.jfif,.jpeg,.jpg,.json,.log,.md,.odp,.ods,.odt,.pdf,.png,.ppsx,.ppt,.pptx,.rtf,.text,.tif,.tiff,.tsv,.txt,.webp,.xls,.xlsm,.xlsx,.xltx,.xml" hidden multiple @change="chatUpload($event)"></label>
               <button class="btn sm ghost" x-show="c.ask?.goto" @click="goToTarget(c.ask?.goto)" x-text="c.ask?.goto?.label"></button>
             </div>
             <div class="ask-sec" x-show="(c.ask?.secondary || []).length">
@@ -1369,7 +1379,7 @@
               <div><span>Sanction rate <em>sanctioned ÷ decided</em></span><b class="num" x-text="qual().sanction_rate == null ? '—' : qual().sanction_rate + '%'"></b></div>
               <div><span>Returned at least once <em>rework</em></span><b class="num" :class="{'warn-t': qual().rework_pct}" x-text="(qual().rework_pct || 0) + '%'"></b></div>
               <div><span>Risk challenges answered <em>justified, returned, overridden or declined</em></span><b class="num" x-text="qual().challenges ? qual().challenges_answered + ' of ' + qual().challenges : '—'"></b></div>
-              <div><span>Underwriting overrides <em>concurred / returned by the SA</em></span><b class="num" x-text="(qual().overrides || 0) ? qual().concurred + ' / ' + qual().returned + ' of ' + qual().overrides : '0'"></b></div>
+              <div><span>Credit Officer overrides <em>concurred / returned by the SA</em></span><b class="num" x-text="(qual().overrides || 0) ? qual().concurred + ' / ' + qual().returned + ' of ' + qual().overrides : '0'"></b></div>
               <div><span>Policy deviations <em>approved by the SA / raised by the engine</em></span><b class="num" x-text="(qual().deviations || 0) ? qual().deviations_approved + ' of ' + qual().deviations : '0'"></b></div>
               <div><span>Open proposals within SLA</span><b class="num" :class="{'bad-t': qual().sla_within_pct !== null && qual().sla_within_pct < 100}" x-text="qual().sla_within_pct == null ? '—' : qual().sla_within_pct + '%'"></b></div>
             </div>
@@ -1522,7 +1532,7 @@
         <label>Sector<select class="input" x-model="nc.sector"><template x-for="s in sectors"><option :value="s" x-text="sectorLabel(s)"></option></template></select></label>
         <label>CIN<input class="input mono" x-model="nc.cin"></label>
         <label>PAN<input class="input mono" x-model="nc.pan"></label>
-        <p class="muted sm span2">Nothing runs yet. When you choose Generate CAM, the data acquisition agents first fetch what the connected APIs provide (LEI, sanctions, adverse media; MCA when Probe42 is configured) and ask for the documents where an API is not connected; then the CAM engine writes the CAM. CIN and PAN are optional — the Identity agent resolves them.</p>
+        <p class="muted sm span2">Nothing runs yet. When you choose Generate IP CAM, the data acquisition agents first fetch what the connected APIs provide (LEI, sanctions, adverse media; MCA when Probe42 is configured) and ask for the documents where an API is not connected; then the CAM engine writes the CAM. CIN and PAN are optional — the Identity agent resolves them.</p>
       </div>
       <h4 class="mt">Facility</h4>
       <div class="form4">

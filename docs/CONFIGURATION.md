@@ -9,7 +9,7 @@ comments explaining every setting.
 | The approval chain: stages, who acts, button labels, time targets | `flow.yaml` | `stages` |
 | The demo users and role names | `flow.yaml` | `users`, `roles` |
 | Which fields a proposal carries, and which are mandatory | `flow.yaml` | `groups`, `datapoints` |
-| The documents CAD collects after sanction | `flow.yaml` | `conditions` |
+| The documents CAD collects at Post Sanction Processing | `flow.yaml` | `conditions` |
 | Whether a failed hard rule can be approved as a deviation | `flow.yaml` | `deviation_register` |
 | The manual-process baseline in the TAT & Productivity report | `flow.yaml` | `baseline` |
 | Which online services the agents call, or which document they ask for instead | `data_sources.yaml` | `sources` |
@@ -61,7 +61,7 @@ conduct, existing exposure, covenants, CRILC) is demo data, shown as such. The d
 | `cam_ready`, `cam_current` | The CAM exists and is up to date |
 | `required_answered` | Every mandatory field is filled |
 | `deviations_proposed` | Every policy breach has a mitigant |
-| `changes_accepted` | Every Underwriting change is agreed |
+| `changes_accepted` | Every Detailed Processing change is agreed |
 | `deviations_approved` | Every deviation is approved, and no hard rule failed |
 | `conditions_met` | Conditions precedent are met |
 | `drawdown_ready` | The release request is prepared |
@@ -127,7 +127,7 @@ downloaded by `prepare.py`, not committed) and demo MCA, KYC, bureau, bank-state
 Packs ship for Transport Corporation of India, KPI Green Energy, H.G. Infra and Dixon Technologies.
 
 Initiate the proposal as a **New-to-bank prospect** using the registered name (the CIN is optional); nothing runs yet.
-Click **Generate CAM**: the data agents gather what the APIs provide and stop on the documents they still need. When
+Click **Generate IP CAM**: the data agents gather what the APIs provide and stop on the documents they still need. When
 the name or CIN matches a pack, the CAM card offers **Load test pack**. It files every document as if the RM had
 uploaded it, the agents read them, and the CAM engine then starts on its own. Turn this off with `test_packs: {enabled: false}` in `data_sources.yaml`; it is also off when
 `demo_data` is off. `scripts/deploy_gcp.sh` downloads the public documents in Cloud Shell
