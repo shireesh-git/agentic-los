@@ -74,8 +74,8 @@ TOPICS: list[dict] = [
      "how the app works", "workflow", "procedure", "overview", "los", "process", "get started", "start"],
      "text": "The LOS takes a corporate loan from the first request to the release of money. AI agents gather the "
              "borrower’s data, read the documents, do the arithmetic and draft the **CAM** (the credit report); "
-             "named officers make every decision. A proposal moves through five stages: **Origination** (RM) → "
-             "**Underwriting** → **Sanction** → **Credit Admin** (CAD) → **Disbursement**. Each officer works the "
+             "named officers make every decision. A proposal moves through five stages: **Prospect Origination** (RM) → "
+             "**Detailed Processing** → **Sanction Approvals** → **Post Sanction Processing** (CAD) → **Disbursement**. Each officer works the "
              "proposals in **My Work Queue**, opens one, clears what the **What needs you** card lists, and moves it "
              "on with the button in the action bar at the bottom of the page."},
     {"id": "navigation", "title": "Finding your way around", "keys": ["menu", "sidebar", "left menu", "navigate",
@@ -91,8 +91,8 @@ TOPICS: list[dict] = [
     {"id": "signin", "title": "Signing in and switching role", "keys": ["sign in", "sign out", "log in", "log out",
      "login", "logout", "switch role", "switch user", "switch workspace", "change role", "another role",
      "other officer", "password"],
-     "text": "Choose your workspace on the sign-in page (Origination, Credit Underwriting, Sanctioning Authority, "
-             "Credit Administration or Disbursement Operations); the demo has no password. To act as another "
+     "text": "Choose your workspace on the sign-in page (Prospect Origination, Detailed Processing, Sanction Approvals, "
+             "Post Sanction Processing or Disbursement Operations); the demo has no password. To act as another "
              "officer, click the **sign-out icon** at the top right, then choose the other workspace. Each officer "
              "sees every proposal but can act only on the ones at their own stage."},
     {"id": "queue", "title": "My Work Queue and Deal Pipeline", "keys": ["work queue", "my work queue", "queue",
@@ -118,16 +118,16 @@ TOPICS: list[dict] = [
              "2. Choose **Existing borrower** (type part of the name or CIN in the search box and pick from the list; the sector list narrows it) or "
              "**New-to-bank prospect** (type the registered name; CIN and PAN are optional). 3. Enter the facility: "
              "product, amount (₹ Cr), tenor (months) and purpose. 4. Click **Initiate Proposal**. Nothing runs yet: "
-             "open **Documents & CAM** and click **Generate CAM (AI)** or **Ingest Bank CAM**. A borrower that already "
+             "open **Documents & CAM** and click **Generate IP CAM** or **Ingest Bank IP CAM**. A borrower that already "
              "has a proposal in progress is marked in the list; picking it opens that proposal instead."},
     {"id": "stages", "title": "The five stages and who does what", "keys": ["stages", "stage", "who does what",
      "roles", "role", "chain", "tracker", "next stage", "who approves", "who sanctions", "who releases",
      "what happens next", "after submit", "flow"],
-     "text": "1. **Origination** (Relationship Manager) opens the proposal, gets the CAM written and fills what is "
-             "missing, then **Submit for Underwriting**. 2. **Underwriting** (Credit Underwriter) answers the key risk "
+     "text": "1. **Prospect Origination** (Relationship Manager) opens the proposal, gets the CAM written and fills what is "
+             "missing, then **Submit for Detailed Processing**. 2. **Detailed Processing** (Credit Officer) answers the key risk "
              "challenges, records mitigants for deviations, may override figures with a rationale, then **Recommend "
-             "for Sanction**. 3. **Sanction** (Sanctioning Authority) concurs with or returns each override, approves "
-             "or rejects each deviation, then **Sanction**. 4. **Credit Admin** (CAD) collects and confirms the "
+             "for Sanction Approval**. 3. **Sanction Approvals** (Sanctioning Authority) concurs with or returns each override, approves "
+             "or rejects each deviation, then **Sanction**. 4. **Post Sanction Processing** (CAD) collects and confirms the "
              "conditions precedent and prepares the disbursement request, then **Submit Disbursement Request**. 5. "
              "**Disbursement** runs the final compliance checklist and **Authorise Release**. Any stage after the "
              "first can return the proposal to the stage before it; some can decline. The tracker under the "
@@ -151,7 +151,7 @@ TOPICS: list[dict] = [
     {"id": "blocked", "title": "Why the main button is disabled", "keys": ["disabled", "greyed out", "can't submit",
      "cannot submit", "blocked", "stuck", "not enabled", "can't move", "cannot move", "can't approve",
      "can't sanction", "holding", "blocking"], "page": "case",
-     "text": "The main button in the action bar (e.g. **Submit for Underwriting**, **Recommend for Sanction**, "
+     "text": "The main button in the action bar (e.g. **Submit for Detailed Processing**, **Recommend for Sanction Approval**, "
              "**Sanction**) stays disabled while something blocks the stage; each blocker is listed in red to the left "
              "of the buttons, and the **What needs you** card links to each one. Typical blockers: the CAM not "
              "generated or out of date (re-run it), mandatory fields pending (Borrower data → **Provide** or **Mark "
@@ -161,14 +161,14 @@ TOPICS: list[dict] = [
     {"id": "generate_cam", "title": "Generating the CAM", "keys": ["generate cam", "generate the cam", "cam",
      "credit appraisal", "write the cam", "create cam", "run cam", "progress", "resume", "retry", "re-run",
      "rerun", "out of date", "stale"], "page": "case", "goto": "sec-cam",
-     "text": "Open **Documents & CAM** and, on the Credit Appraisal Memorandum card, click **Generate CAM (AI)**. For "
+     "text": "Open **Documents & CAM** and, on the Credit Appraisal Memorandum card, click **Generate IP CAM**. For "
              "a new-to-bank borrower the data agents gather the data first (step 1), then the engine analyses "
              "(step 2) and writes the CAM (step 3); a progress bar shows each step. If it stops, click **Resume**. "
              "When a figure changes, the CAM is marked out of date — click **Re-run CAM**; only the affected sections "
              "are rewritten. Download it with the **CAM** button in the proposal header."},
     {"id": "ingest_cam", "title": "Using the bank’s own CAM", "keys": ["ingest", "ingest bank cam", "upload cam",
      "bank cam", "existing cam", "own cam"], "page": "case", "goto": "sec-cam",
-     "text": "On **Documents & CAM**, click **Ingest Bank CAM** and choose the bank’s CAM as a PDF. The CAM intake "
+     "text": "On **Documents & CAM**, click **Ingest Bank IP CAM** and choose the bank’s CAM as a PDF. The CAM intake "
              "agent maps its sections, labels and figures with page references; the agents then fill what it does "
              "not state from the audited statements, and the engine builds the risk view."},
     {"id": "data_sources", "title": "Data sources and uploading documents", "keys": ["data sources",
@@ -177,8 +177,10 @@ TOPICS: list[dict] = [
      "verification"], "page": "case", "goto": "sec-src",
      "text": "For a new-to-bank borrower, five agents (Identity & Registry, Financials, Credit & Banking, "
              "Compliance, Market & Reputation) fetch what online services provide. Where no service is connected, "
-             "the **Data Sources** card on **Documents & CAM** lists the documents still needed: click **Upload** on "
-             "a source to add its PDF, or, for UAT, **Load test pack**. Each source shows how it was obtained (via "
+             "the **Data Sources** card on **Documents & CAM** lists the documents still needed. Drop all the "
+             "borrower's documents on its drop box at once (you can do this before **Generate IP CAM**) and each is "
+             "sorted to its source, or click **Upload** on a source. Executed loan documents (sanction letter, "
+             "facility agreement …) are not taken here: CAD uploads them after sanction. Each source shows how it was obtained (via "
              "API or read from a document); click it to see the record. A failed cross-check needs **Explain this "
              "difference** or a replacement document. The CAM engine starts on its own once the minimum data is in."},
     {"id": "sources_pending", "title": "“Required data sources pending” (new-to-bank borrowers)", "keys": [
@@ -192,14 +194,14 @@ TOPICS: list[dict] = [
              "found** or **Failed**. 2. Click **Upload** on it and choose the PDF — e.g. for **Regulatory lists** the "
              "search report from CIC (wilful defaulter), the RBI defaulter list, the RBI CFMC fraud registry and the "
              "suit-filed / NCLT searches. 3. The agent reads it in a few seconds; if the proposal’s figures change, "
-             "click **Re-run CAM**. The blocker then disappears and **Submit for Underwriting** is enabled."},
+             "click **Re-run CAM**. The blocker then disappears and **Submit for Detailed Processing** is enabled."},
     {"id": "fields", "title": "Borrower data fields", "keys": ["borrower data", "field", "fields", "provide",
      "mark not provided", "not provided", "missing field", "pending field", "go to field", "source of a figure",
      "provenance", "evidence", "where did this number come from", "edit a field", "override"],
      "text": "**Borrower data** lists every credit data field by section, each with its source (agent, document, "
              "bank CAM or a person). For a missing one click **Provide** and type the value, or **Mark not provided** "
              "if it is not available; **Go to field** jumps to the next pending one. Click a value to see its "
-             "evidence and change history. At Underwriting the button is **Override**, and a rationale is mandatory "
+             "evidence and change history. At Detailed Processing the button is **Override**, and a rationale is mandatory "
              "(the Sanctioning Authority sees it). You can also type in Copilot, e.g. “change EBITDA to 35900 because "
              "the one-off gain is excluded”. The Copilot also asks for missing fields one at a time."},
     {"id": "copilot_answers", "title": "Answering Copilot’s questions", "keys": ["action required",
@@ -219,7 +221,7 @@ TOPICS: list[dict] = [
      "new here", "first time", "where do i start", "getting started", "get started", "beginner", "onboarding"],
      "text": "Type **tour** here (or click **Take the one-minute tour** in the Copilot panel) and the app walks you "
              "through your screens, one part at a time, for your role. On a proposal, the RM also gets a **Get "
-             "started** strip under the header: Add documents → Generate CAM → Fill missing fields → Submit — each step "
+             "started** strip under the header: Add documents → Generate IP CAM → Fill missing fields → Submit — each step "
              "ticks itself as you work, and clicking a step takes you straight there."},
     {"id": "verdict", "title": "The engine’s verdict and key ratios", "keys": ["verdict", "approve refer decline",
      "refer", "recommendation", "risk strip", "key ratios", "credit quality", "score", "rating", "colour",
@@ -241,22 +243,22 @@ TOPICS: list[dict] = [
      "text": "On **Risk & decision**, each key risk challenge states the decision needed, what was found, why it "
              "matters and the evidence that would settle it. Answer it with one of its buttons: reduce the limit, "
              "correct a figure, **Accept the risk** with a written justification and mitigants, ask the RM for "
-             "evidence (returns the proposal), or decline. Underwriting answers them before recommending; you can "
+             "evidence (returns the proposal), or decline. Detailed Processing answers them before recommending; you can "
              "also ask Copilot “How do we answer: <challenge>?”."},
     {"id": "deviations", "title": "Deviation Register", "keys": ["deviation", "deviations", "mitigant",
      "policy breach", "deviation register", "approve deviation", "reject deviation", "hard rule"],
      "page": "case", "goto": "sec-dev",
-     "text": "The **Deviation Register** on **Risk & decision** lists every policy breach. The RM or Underwriting "
+     "text": "The **Deviation Register** on **Risk & decision** lists every policy breach. The RM or Detailed Processing "
              "records a **mitigant** (security, covenant, DSRA, equity, pricing) and a **justification** for each; "
              "the Sanctioning Authority then approves or rejects each. A failed **hard rule** (e.g. negative net "
              "worth, KYC) cannot be approved as a deviation — return the proposal for evidence, or decline it."},
-    {"id": "overrides", "title": "Underwriting overrides and concurrence", "keys": ["overrides", "override",
+    {"id": "overrides", "title": "Credit Officer overrides and concurrence", "keys": ["overrides", "override", "credit officer overrides",
      "concur", "concurrence", "return with remarks", "underwriting changed", "changes"], "page": "case",
      "goto": "sec-ovr",
-     "text": "Every figure Underwriting overrides is listed under **Underwriting overrides** on **Risk & decision**, "
+     "text": "Every figure the Credit Officer overrides is listed under **Credit Officer Overrides** on **Risk & decision**, "
              "with the old and new value and the rationale. The Sanctioning Authority must **Concur** with each or "
              "**Return with remarks**; **Sanction** stays disabled until all are concurred. A returned override sends "
-             "the proposal back to Underwriting."},
+             "the proposal back to Detailed Processing."},
     {"id": "connections", "title": "Connections (knowledge graph)", "keys": ["connections", "knowledge graph",
      "graph", "connected", "group exposure", "related parties", "directors", "map", "exposure limit"],
      "page": "case",
@@ -277,7 +279,7 @@ TOPICS: list[dict] = [
      "text": "**Auditor’s report & notes to accounts** on **Risk & decision** shows the audit opinion and any red "
              "flags found in the auditor’s report and the CARO annexure, with the document they were read from."},
     {"id": "clarifications", "title": "Clarifications (asking an earlier stage)", "keys": ["clarification",
-     "clarifications", "ask a question", "query", "ask the rm", "ask underwriting", "sla clock", "pause",
+     "clarifications", "ask a question", "query", "ask the rm", "ask underwriting", "ask detailed processing", "sla clock", "pause",
      "send answer", "withdraw question"], "page": "case", "goto": "sec-queries",
      "text": "To ask an earlier stage something without returning the proposal, use **Clarifications** on "
              "**Overview**: choose who to ask, type the question and click **Ask — keep the proposal here**. The "
@@ -288,7 +290,7 @@ TOPICS: list[dict] = [
      "recommend", "sanction", "return", "send back", "decline", "reject", "approve", "authorise release",
      "move forward", "move the proposal", "next stage", "remarks", "justification required"], "page": "case",
      "text": "Use the buttons in the action bar at the bottom of the proposal page. The main button moves the "
-             "proposal on (**Submit for Underwriting**, **Recommend for Sanction**, **Sanction**, **Submit "
+             "proposal on (**Submit for Detailed Processing**, **Recommend for Sanction Approval**, **Sanction**, **Submit "
              "Disbursement Request**, **Authorise Release**); **Return to …** sends it to the previous stage and "
              "**Decline** closes it. Returning and declining need remarks; going against the engine’s verdict needs a "
              "written justification and mitigants. Everything is recorded in the audit trail and shown to the next "
@@ -317,11 +319,12 @@ TOPICS: list[dict] = [
              "& Governance** in the left menu."},
     {"id": "cad", "title": "Credit Admin: conditions precedent and the disbursement request", "keys": [
      "conditions precedent", "condition precedent", "conditions subsequent", "cp", "cad", "credit admin",
-     "executed documents", "add demo executed documents", "confirm condition", "re-open", "disbursement request",
+     "executed documents", "add demo executed documents", "drop all", "upload all", "confirm condition", "re-open", "disbursement request",
      "drawdown", "save request", "beneficiary account", "value date", "post-sanction"],
      "roles": ["cad", "disbursement_authoriser", "sanctioning_authority"], "page": "case", "goto": "sec-cp",
-     "text": "After sanction, CAD works on the **Post-sanction** tab. 1. Under **Conditions Precedent**, upload each "
-             "executed document (or, in the demo, **Add demo executed documents**); the agent checks each and marks "
+     "text": "After sanction, CAD works on the **Post-sanction** tab. 1. Under **Conditions Precedent**, drop all the "
+             "executed documents on the drop box at once (each is filed against its condition) or use **Upload** on a "
+             "row; the agent checks each and marks "
              "what it can verify, and you **Confirm** the rest (**Re-open** undoes it). 2. Under **Disbursement "
              "Request**, enter the amount (within the sanctioned limit), beneficiary account and value date, then "
              "**Save request**. 3. Click **Submit Disbursement Request** in the action bar. Conditions subsequent "
@@ -353,7 +356,7 @@ TOPICS: list[dict] = [
 ]
 
 STAGE_HOWTO = {
-    "rm": "1. Open **Documents & CAM** and click **Generate CAM (AI)** (or **Ingest Bank CAM**); for a new-to-bank "
+    "rm": "1. Open **Documents & CAM** and click **Generate IP CAM** (or **Ingest Bank IP CAM**); for a new-to-bank "
           "borrower upload the documents the Data Sources card asks for. 2. Fill the pending fields on **Borrower "
           "data** (**Provide** or **Mark not provided**) — Copilot asks for them one at a time. 3. Clear open "
           "mandatory checks and record mitigants for any deviations. 4. Click **{approve}**.",
@@ -361,7 +364,7 @@ STAGE_HOWTO = {
                    "challenge and record a mitigant and justification for each deviation. 3. Override any figure you "
                    "disagree with (**Override** on **Borrower data**, rationale mandatory) and **Re-run CAM** if asked. "
                    "4. Click **{approve}**, **{send_back}** or **{reject}**.",
-    "sanction": "1. Review the verdict, challenges and answers. 2. Under **Underwriting overrides**, **Concur** or "
+    "sanction": "1. Review the verdict, challenges and answers. 2. Under **Credit Officer Overrides**, **Concur** or "
                 "**Return with remarks** for each. 3. In the **Deviation Register**, approve or reject each "
                 "deviation. 4. Click **{approve}**, **{send_back}** or **{reject}**.",
     "cad": "1. On **Post-sanction**, collect and verify each condition precedent (upload, or **Add demo executed "
@@ -562,7 +565,7 @@ def suggestions(role: str, page: str) -> list[str]:
     """Starter questions for the help guide, by role and page."""
     if page == "case":
         return ["What do I do at my stage?", "Why can’t I submit?"]
-    first = {"rm": "How do I start a new proposal?", "credit_risk": "What do I do as the underwriter?",
+    first = {"rm": "How do I start a new proposal?", "credit_risk": "What do I do as the Credit Officer?",
              "sanctioning_authority": "What do I check before sanctioning?",
              "cad": "How do I clear conditions precedent?",
              "disbursement_authoriser": "How do I release a loan?"}.get(role, "How does the app work?")
@@ -574,9 +577,9 @@ def suggestions(role: str, page: str) -> list[str]:
 BLOCKERS = [
     # kind, how to recognise it (in the action bar's text), why it holds the stage, the guide topic, where to go
     ("sources", r"required data sources pending|documents? still needed",
-     "The bank requires these sources for every new-to-bank borrower before the proposal can go to Underwriting; "
+     "The bank requires these sources for every new-to-bank borrower before the proposal can go to Detailed Processing; "
      "no online service is connected for them, so their documents must be uploaded.", "sources_pending", "sec-src"),
-    ("verification", r"data verification failed",
+    ("verification", r"data (verification|check) failed",
      "Two sources disagree (for example the name or turnover in one document does not match another), so the data "
      "cannot be relied on until the difference is explained or the document replaced.", "data_sources", "sec-src"),
     ("cam_missing", r"generate or ingest the cam|cam has not been generated",
@@ -595,7 +598,7 @@ BLOCKERS = [
      "You asked an earlier stage a question; the proposal waits here until they answer (your SLA clock is paused).",
      "clarifications", "sec-queries"),
     ("overrides", r"override",
-     "Underwriting changed figures; the Sanctioning Authority must concur with each change (or return it) before "
+     "The Credit Officer changed figures; the Sanctioning Authority must concur with each change (or return it) before "
      "sanction.", "overrides", "sec-ovr"),
     ("challenges", r"key risk challenge",
      "A high-severity risk was found; the bank needs a named officer’s decision on each — accept it with a "

@@ -86,7 +86,7 @@ label .input { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .ws { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; cursor: pointer; font: inherit; color: var(--ink); box-shadow: var(--shadow); }
 .ws:hover { border-color: var(--navy-3); box-shadow: 0 6px 18px rgba(11, 37, 69, .08); }
 .ws-text { display: flex; flex-direction: column; flex: 1; min-width: 0; } .ws-text strong { font-size: 14px; }
-.ws-text span { color: var(--ink-2); font-size: 12.5px; } .ws-text small { color: var(--faint); font-size: 11.5px; }
+.ws-text span { color: var(--ink-2); font-size: 12.5px; } .ws-text small { color: var(--faint); font-size: 11.5px; } .ws-text small.ws-also { font-style: italic; }
 .ws-go { color: var(--faint); } .ws:hover .ws-go { color: var(--navy); }
 .fine { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
 
@@ -949,7 +949,7 @@ label { font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(-
 .dropzone > span:first-child { display: inline-flex; color: var(--navy-3); }
 .dropzone:hover { border-color: var(--navy-3); background: var(--blue-bg); }
 .dropzone.busy { opacity: .6; pointer-events: none; }
-#sec-src.drop-on { outline: 2px dashed var(--navy-3); outline-offset: 4px; }
+#sec-src.drop-on, #sec-cp.drop-on { outline: 2px dashed var(--navy-3); outline-offset: 4px; }
 #sec-src.drop-on .dropzone { border-color: var(--navy-3); background: var(--blue-bg); }
 .src-filter { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; font-size: 13px; color: var(--muted); }
 .src-filter.ok { color: var(--green); } .src-filter.ok > span:first-child { display: inline-flex; }
@@ -1059,3 +1059,8 @@ label, .dd-head, .eyebrow, .kpi span, .tbl th, .hc-facts span, .tile span, .ask-
 .bs-list li.inprog .bs-name { color: var(--ink-2); }
 .bs-list li.bs-empty { display: block; cursor: default; font-size: 12.5px; color: var(--muted); }
 @media (max-width: 860px) { .bs-form { grid-template-columns: 1fr; } }
+
+/* a document filed under a data source, with Remove (UAT round 1) */
+.doc-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 4px 1px 9px; font-size: 12px; color: var(--navy-3); background: #fff; }
+.doc-chip .linkbtn { font-size: 15px; line-height: 1; padding: 0 4px; color: var(--muted, #6b7280); }
+.doc-chip .linkbtn:hover { color: #b42318; }

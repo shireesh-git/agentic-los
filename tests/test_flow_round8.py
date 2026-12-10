@@ -89,6 +89,8 @@ def test_the_real_packs_are_all_recognised():
 
 
 def test_the_rm_loads_the_test_pack_into_a_prospect(svc, tmp_path, monkeypatch):
+    from src.core.config_manager import config
+    monkeypatch.setitem(config.get("data_sources", "test_packs"), "enabled", True)   # off for officers; on for UAT
     rm = svc.sign_in("f_rm")
     cid = svc.create(rm, entity_id="INFY001")["case_id"]
     case = svc._require(cid)
@@ -176,3 +178,15 @@ def test_every_borrower_with_data_is_offered_and_its_cam_generates(svc, eid):
     v = svc.view(cid, rm)
     assert v["counts"]["filled"] >= 25 and v["graph"]
     svc.reset(rm, eid)
+
+
+def test_officers_do_not_see_the_test_pack_unless_it_is_switched_on(svc):
+    from src.core.config_manager import config
+    assert not config.get("data_sources", "test_packs", "enabled")             # hidden by default
+    rm = svc.sign_in("f_rm")
+    cid = svc.create(rm, entity_id="INFY001")["case_id"]
+    case = svc._require(cid)
+    case.update(is_prospect=True, borrower_name="Transport Corporation of India Ltd", prospect={"cin": TCI_CIN},
+                acquisition={"state": "done", "sources": {}})
+    svc._save(case)
+    assert not svc.view(cid, rm).get("test_pack")

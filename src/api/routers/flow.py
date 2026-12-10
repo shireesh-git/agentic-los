@@ -205,6 +205,15 @@ async def upload_source(case_id: str, source_id: str, file: UploadFile = File(..
     return svc.flow.view(case_id, s)
 
 
+@router.delete("/cases/{case_id}/sources/{source_id}/document/{file_name}")
+async def remove_source_document(case_id: str, source_id: str, file_name: str,
+                                 x_flow_session: Optional[str] = Header(None),
+                                 svc: ServiceContainer = Depends(get_container)):
+    s = _s(svc, x_flow_session)
+    svc.flow.remove_source_document(case_id, s, source_id, file_name)
+    return svc.flow.view(case_id, s)
+
+
 @router.post("/cases/{case_id}/sources/auto")
 async def upload_sources_auto(case_id: str, files: list[UploadFile] = File(...),
                               x_flow_session: Optional[str] = Header(None),
@@ -399,6 +408,17 @@ async def respond(case_id: str, challenge_id: str, body: Response_, x_flow_sessi
     s = _s(svc, x_flow_session)
     svc.flow.respond(case_id, s, challenge_id, body.kind, body.note)
     return svc.flow.view(case_id, s)
+
+
+@router.post("/cases/{case_id}/conditions/auto")
+async def upload_documents_auto(case_id: str, files: list[UploadFile] = File(...), hint: Optional[str] = Form(None),
+                                x_flow_session: Optional[str] = Header(None),
+                                svc: ServiceContainer = Depends(get_container)):
+    """Several executed documents at once, each sorted to its condition (``hint``: the one Copilot asked for)."""
+    s = _s(svc, x_flow_session)
+    got = [(f.filename or "document.pdf", await f.read()) for f in files[:30]]
+    out = svc.flow.upload_documents_auto(case_id, s, got, hint=hint)
+    return {**out, "view": svc.flow.view(case_id, s)}
 
 
 @router.post("/cases/{case_id}/conditions/{condition_id}/document")

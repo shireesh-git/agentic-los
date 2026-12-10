@@ -50,7 +50,7 @@ def test_glossary_is_read_from_the_user_guide():
 def test_offline_answer_without_llm():
     out = hg.answer("How do I generate the CAM?", {"role": "rm", "proposal": {"status": "open"}}, _topics())
     assert out["mode"] == "guide"
-    assert "Generate CAM (AI)" in out["answer"]
+    assert "Generate IP CAM" in out["answer"]
     assert out["goto"]["target"] == "sec-cam"
 
 

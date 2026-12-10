@@ -112,6 +112,7 @@ function flowApp() {
     askMore: false,           // Copilot's request box: the full text (otherwise two lines)
     srcShowAll: false,        // Data Sources: every source (otherwise only those that need the officer)
     dropOn: false,            // Data Sources: documents being dragged over the card
+    cpDropOn: false,          // Conditions Precedent: executed documents being dragged over the card
     poll: null,
     srcPoll: null,
     anaPoll: null,
@@ -369,7 +370,7 @@ function flowApp() {
         const v = await this.post('/api/flow/cases', body);
         this.nc.open = false; this.borrowers = []; this.nc.search = ''; this.nc.entity_id = '';
         this.setCase(v); location.hash = 'case/' + v.case_id;
-        this.notify('Proposal ' + v.case_id + ' created — next: ' + (v.acquisition ? 'add the documents in Data Sources' : 'Generate CAM on Documents & CAM'), 'ok');
+        this.notify('Proposal ' + v.case_id + ' created — next: ' + (v.acquisition ? 'add the documents in Data Sources' : 'Generate IP CAM on Documents & CAM'), 'ok');
       } finally { this.busy = false; }
     },
     // ── one proposal's lifecycle (the borrower's other proposals are never touched) ──
@@ -497,7 +498,7 @@ function flowApp() {
       if (head) { const top = head.getBoundingClientRect().bottom + window.scrollY - 58; if (window.scrollY > top) window.scrollTo({ top }); }
     },
     tabOf(id) {
-      return { 'sec-checks': 'overview', 'sec-queries': 'overview', 'sec-todo': 'overview', 'sec-src': 'docs', 'sec-cam': 'docs',
+      return { 'sec-checks': 'overview', 'sec-queries': 'overview', 'sec-todo': 'overview', 'sec-src': 'docs', 'sec-verify': 'docs', 'sec-cam': 'docs',
                'sec-ovr': 'risk', 'sec-dev': 'risk', 'sec-chal': 'risk', 'sec-limit': 'risk', 'sec-notes': 'risk', 'sec-cp': 'post' }[id] || this.tab;
     },
     reveal(id) { this.tab = this.tabOf(id); this.$nextTick(() => this.flash(document.getElementById(id))); },
@@ -520,7 +521,7 @@ function flowApp() {
       if (oc.length && ['credit_risk', 'sanction'].includes(c.stage)) add('warn', oc.length + ' key risk challenge(s) to answer', 'Answer', () => this.reveal('sec-chal'));
       const dv = this.devTodo().length;
       if (dv) add('warn', dv + ' deviation(s) ' + (c.stage === 'sanction' ? 'awaiting your approval' : 'need a mitigant'), 'Review', () => this.reveal('sec-dev'));
-      if (c.stage === 'sanction' && c.pending_changes) add('warn', c.pending_changes + ' underwriting override(s) need your concurrence', 'Review', () => this.reveal('sec-ovr'));
+      if (c.stage === 'sanction' && c.pending_changes) add('warn', c.pending_changes + ' Credit Officer override(s) need your concurrence', 'Review', () => this.reveal('sec-ovr'));
       if (c.stage === 'cad' && c.sanction && this.cpCount() > this.cpMet()) add('warn', (this.cpCount() - this.cpMet()) + ' condition(s) precedent outstanding', 'Go', () => this.reveal('sec-cp'));
       this.openQueries().filter(q => q.stage === c.stage).forEach(q => add('info', 'Waiting for ' + q.to_name + ' to answer ' + q.id + ' · SLA clock paused', 'View', () => this.reveal('sec-queries')));
       return out;
@@ -555,6 +556,7 @@ function flowApp() {
       const a = this.c && this.c.acquisition;
       if (!a) return { text: '', cls: '' };
       if (this.acquiring()) return { text: 'Agents working', cls: 'tg-blue' };
+      if (a.state === 'pending') return { text: 'Not started', cls: '' };
       if (a.state === 'failed') return { text: 'Stopped', cls: 'tg-red' };
       if (a.counts.needed) return { text: a.counts.needed + ' required pending', cls: 'tg-amber' };
       return { text: 'Complete', cls: 'tg-green' };
@@ -579,6 +581,14 @@ function flowApp() {
     nextMine() { return ((this.q && this.q.mine) || []).find(r => !this.c || r.case_id !== this.c.case_id) || null; },
     openNext() { const n = this.nextMine(); if (n) location.hash = 'case/' + n.case_id; },
     // Data Sources: only what needs the officer by default
+    // a source's error in plain words: an online service that is down is not the officer’s problem to diagnose
+    srcErr(s) {
+      const e = String(s.error || '');
+      const optional = s.requirement && s.requirement !== 'required';
+      const down = /paused after repeated failures|timed? ?out|unreachable|not reachable|connection|HTTP (429|5\d\d)|temporarily/i.test(e);
+      const text = down ? 'The online service is not responding right now. Try Re-run agents in about 15 minutes.' : e;
+      return text + (optional ? ' This does not block the CAM.' : '');
+    },
     srcAll() { return ((this.c && this.c.acquisition && this.c.acquisition.groups) || []).flatMap(g => g.sources); },
     srcNeedsMe(x) { return !['fetched', 'read', 'match'].includes(x.status) && (x.requirement === 'required' || x.status === 'failed' || x.status === 'reading'); },
     srcNeeds() { return this.srcAll().filter(x => this.srcNeedsMe(x)); },
@@ -591,11 +601,21 @@ function flowApp() {
       try {
         const r = await this.req('POST', this.cp('/sources/auto'), fd, true);
         this.setCase(r.view);
-        const placed = r.placed || [], unsure = r.unsure || [];
-        if (placed.length) this.notify(placed.length + ' document(s) sorted: ' + placed.map(p => p.label.split(':')[0].split(' (')[0]).join(', ')
-          + (unsure.length ? ' · ' + unsure.length + ' not recognised (' + unsure.map(u => u.file).join(', ') + ') — use Upload on its source' : ''), unsure.length ? 'error' : 'ok');
-        else this.notify('Could not tell which source ' + (unsure.length === 1 ? unsure[0].file + ' belongs to' : 'these documents belong to') + ' — use Upload on the right source', 'error');
+        const placed = r.placed || [], unsure = r.unsure || [], refused = r.refused || [];
+        const parts = [];
+        if (placed.length) parts.push(placed.length + ' document(s) sorted: ' + placed.map(p => p.label.split(':')[0].split(' (')[0]).join(', '));
+        if (refused.length) parts.push(refused.length + ' executed loan document(s) not taken here (' + refused.map(u => u.file).join(', ') + ') — they are uploaded at Post-sanction by Post Sanction Processing (CAD)');
+        if (unsure.length) parts.push(unsure.length + ' not recognised (' + unsure.map(u => u.file).join(', ') + ') — use Upload on its source');
+        this.notify(parts.join(' · ') || 'Nothing was added', (unsure.length || refused.length) ? 'error' : 'ok');
         if (unsure.length) this.srcShowAll = false;
+      } finally { this.busy = false; }
+    },
+    async removeSourceDoc(s, name) {
+      if (!(await this.confirm('Remove ' + name + '?', 'It is taken out of ' + s.label + ' and the agent reads what is left. The file is kept aside in the record, not deleted.', 'Remove'))) return;
+      this.busy = true;
+      try {
+        this.setCase(await this.req('DELETE', this.cp('/sources/' + s.id + '/document/' + encodeURIComponent(name))));
+        this.notify(name + ' removed from ' + s.label, 'ok');
       } finally { this.busy = false; }
     },
     async uploadSource(sid, ev) {
@@ -611,7 +631,7 @@ function flowApp() {
       } finally { this.busy = false; }
     },
     async explainCheck(v) {
-      const note = await this.ask('Explain: ' + v.label, v.detail + ' — say why this is acceptable (e.g. exempt supplies, a timing difference). Underwriting and the Sanctioning Authority see your note.', 'Explanation (mandatory)', true, 'Record');
+      const note = await this.ask('Explain: ' + v.label, v.detail + ' — say why this is acceptable (e.g. exempt supplies, a timing difference). Detailed Processing and the Sanctioning Authority see your note.', 'Explanation (mandatory)', true, 'Record');
       if (note === null) return;
       this.setCase(await this.post(this.cp('/verification/' + encodeURIComponent(v.id) + '/explain'), { text: note }));
       this.notify('Explanation recorded', 'ok');
@@ -697,7 +717,7 @@ function flowApp() {
       if (s.kind === 'engine') return 'AI · CAM' + (s.section ? ' §' + String(s.section).split(' ')[0] : '');
       if (s.kind === 'upload') return 'Bank CAM' + (s.page ? ' p.' + s.page : '');
       if (s.kind === 'record') return 'Borrower master';
-      const r = { rm: 'RM', credit_risk: 'Underwriting', sanctioning_authority: 'Sanction', cad: 'CAD' }[s.role] || '';
+      const r = ((((this.c || {}).chain) || []).find(x => x.role === s.role) || {}).short || '';
       return (s.label || '').split(' · ')[0] + (r ? ' · ' + r : '');
     },
     startEdit(p, value, reason, challenge) {
@@ -735,7 +755,7 @@ function flowApp() {
     async decide(ch, decision) {
       let comment = '';
       if (decision === 'dispute') {
-        comment = await this.ask('Return with remarks', 'Underwriting sees your remarks when the proposal is returned.', 'Remarks', true, 'Return override');
+        comment = await this.ask('Return with remarks', 'Detailed Processing sees your remarks when the proposal is returned.', 'Remarks', true, 'Return override');
         if (comment === null) return;
       }
       this.setCase(await this.post(this.cp('/changes/' + ch.id), { decision, comment }));
@@ -755,7 +775,7 @@ function flowApp() {
         if (b.startsWith('Required data sources pending: ')) {
           const n = pc.sources || 1;
           o = { ...o, text: n > 1 ? n + ' required documents still needed' : b.split(' — ')[0].replace('Required data sources pending: ', 'Document still needed: '), ...to('sec-src', 'Upload') };
-        } else if (b.startsWith('Data verification failed')) o = { ...o, text: b.split(' — ')[0], ...to('sec-src', 'Review') };
+        } else if (b.startsWith('Data verification failed')) o = { ...o, text: b.split(' — ')[0].replace('Data verification failed: ', 'Data check failed: ') + ' — explain the difference to clear it', ...to('sec-verify', 'Explain') };
         else if (b.startsWith('Generate or ingest the CAM')) o = { ...o, text: 'The CAM has not been generated yet', ...to('sec-cam', 'Generate') };
         else if (b.startsWith('CAM generation in progress')) o = { ...o, text: 'The CAM is being generated', ...to('sec-cam', 'View') };
         else if (b.startsWith('CAM out of date')) o = { ...o, text: 'The CAM is out of date', ...to('sec-cam', 'Re-run') };
@@ -784,10 +804,10 @@ function flowApp() {
     isTourRequest(t) { return /^\s*(please\s+)?((take|start|show|give)( me)?( the| a)?\s+)?((1|one)[- ]minute\s+)?tour( again)?\s*[.!?]?\s*$/i.test(t); },
     tourRoleText() {
       return {
-        rm: 'As the **Relationship Manager** you start proposals, get the CAM written and the gaps filled, then submit them to Underwriting.',
-        credit_risk: 'As the **Credit Underwriter** you test each proposal: answer the key risk challenges, record mitigants for deviations, override figures with a rationale, then recommend it for sanction.',
-        sanctioning_authority: 'As the **Sanctioning Authority** you review the underwriting, concur with or return each override, approve or reject each deviation, then sanction.',
-        cad: 'In **Credit Administration** you collect and verify the conditions precedent and prepare the disbursement request.',
+        rm: 'As the **Relationship Manager** you start proposals, get the CAM written and the gaps filled, then submit them for Detailed Processing.',
+        credit_risk: 'As the **Credit Officer** you test each proposal: answer the key risk challenges, record mitigants for deviations, override figures with a rationale, then recommend it for sanction.',
+        sanctioning_authority: 'As the **Sanctioning Authority** you review the Detailed Processing work, concur with or return each override, approve or reject each deviation, then sanction.',
+        cad: 'In **Post Sanction Processing** you collect and verify the conditions precedent and prepare the disbursement request.',
         disbursement_authoriser: 'In **Disbursement Operations** you run the final compliance checklist and authorise the release.'
       }[this.role()] || 'You work the proposals at your stage and move them on.';
     },
@@ -867,8 +887,8 @@ function flowApp() {
       const steps = [];
       if (c.acquisition) steps.push({ id: 'docs', label: 'Add documents', go: 'sec-src', done: !pc.sources && c.acquisition.state !== 'running' && !!(c.acquisition.counts || {}).total,
         hint: pc.sources ? pc.sources + ' required document(s) still needed' : 'All required documents are in' });
-      steps.push({ id: 'cam', label: c.cam && c.cam.state === 'running' ? 'Generating CAM…' : 'Generate CAM', go: 'sec-cam', done: camReady,
-        hint: camReady ? 'The CAM is ready' : 'Documents & CAM → Generate CAM (AI)' });
+      steps.push({ id: 'cam', label: c.cam && c.cam.state === 'running' ? 'Generating IP CAM…' : 'Generate IP CAM', go: 'sec-cam', done: camReady,
+        hint: camReady ? 'The IP CAM is ready' : 'Documents & CAM → Generate IP CAM' });
       steps.push({ id: 'fields', label: 'Fill missing fields', go: 'missing', done: camReady && !pc.fields,
         hint: camReady ? (pc.fields ? pc.fields + ' mandatory field(s) still missing' : 'All mandatory fields are filled') : 'After the CAM is generated' });
       const a = this.approveAct();
@@ -945,7 +965,7 @@ function flowApp() {
     async devDecide(d, action) {
       let comment = '';
       if (action === 'reject') {
-        comment = await this.ask('Reject deviation: ' + d.label, 'Underwriting sees your remarks when the proposal is returned.', 'Remarks', true, 'Reject');
+        comment = await this.ask('Reject deviation: ' + d.label, 'Detailed Processing sees your remarks when the proposal is returned.', 'Remarks', true, 'Reject');
         if (comment === null) return;
       }
       this.busy = true;
@@ -1007,6 +1027,25 @@ function flowApp() {
       this.busy = true;
       try { this.setCase(await this.req('POST', this.cp('/conditions/' + condId + '/document'), fd, true)); this.notify(f.name + ' uploaded — the agent is checking it', 'ok'); }
       finally { this.busy = false; }
+    },
+    // several executed documents at once: each filed against its condition by the server
+    async autoUploadDocs(fileList, hint) {
+      const files = Array.from(fileList || []).filter(f => f && f.name);
+      if (!files.length || this.busy) return;
+      const fd = new FormData(); files.forEach(f => fd.append('files', f));
+      if (hint) fd.append('hint', hint);
+      this.busy = true;
+      try {
+        const r = await this.req('POST', this.cp('/conditions/auto'), fd, true);
+        this.setCase(r.view);
+        const placed = r.placed || [], unsure = r.unsure || [], skipped = r.skipped || [];
+        const parts = [];
+        if (placed.length) parts.push(placed.length + ' filed: ' + placed.map(p => p.file + ' → ' + p.label + (p.ok ? '' : ' (check it)')).join(', '));
+        if (skipped.length) parts.push(skipped.length + ' skipped (' + skipped.map(u => u.file + ': ' + u.why).join(', ') + ')');
+        if (unsure.length) parts.push(unsure.length + ' not recognised (' + unsure.map(u => u.file).join(', ') + ') — use Upload on its row');
+        this.notify(parts.join(' · ') || 'Nothing was filed', (unsure.length || placed.some(p => !p.ok)) ? 'error' : 'ok');
+        this.reveal('sec-cp');
+      } finally { this.busy = false; }
     },
     async confirmCond(cond) {
       const note = await this.ask('Confirm: ' + cond.label, cond.documents.length ? 'Confirm you have verified the original.' : 'No document is uploaded — record why the condition is met.', 'Verification note', !cond.documents.length, 'Confirm');
@@ -1147,7 +1186,9 @@ function flowApp() {
     async chatUpload(ev) {
       if (!this.c.ask) return;
       if (this.c.ask.kind === 'source_doc') return this.uploadSource(this.c.ask.ref, ev);
-      await this.uploadDoc(this.c.ask.ref, ev);
+      // each file goes to the condition it is for; one that is not clearly another kind goes to the one asked for
+      const files = Array.from(ev.target.files || []); ev.target.value = '';
+      await this.autoUploadDocs(files, this.c.ask.ref);
     },
     scrollChat() { ['chat-log', 'help-log'].forEach(id => { const el = document.getElementById(id); if (el) el.scrollTop = el.scrollHeight; }); },
     // after an answer: show the question just asked at the top, so the answer reads from its first line (scrolling

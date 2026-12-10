@@ -282,7 +282,9 @@ def test_dixon_prospect_api_first_then_documents_then_the_cam(svc, docs):
     assert "Data acquisition (new prospect)" in html and "Fetched via API" in html and "Read from document" in html
 
 
-def test_generate_cam_runs_the_data_agents_first_and_then_the_cam_engine_on_its_own(svc, docs):
+def test_generate_cam_runs_the_data_agents_first_and_then_the_cam_engine_on_its_own(svc, docs, monkeypatch):
+    from src.core.config_manager import config
+    monkeypatch.setitem(config.get("data_sources", "test_packs"), "enabled", True)   # off for officers; on for UAT
     rm = svc.sign_in("f_rm")
     _fresh_dixon(svc, rm)
     before = {e for e, c in svc.companies.items() if c.get("source") == "los_prospect"}
@@ -293,7 +295,7 @@ def test_generate_cam_runs_the_data_agents_first_and_then_the_cam_engine_on_its_
     assert sum(1 for b in svc.borrowers() if b["cin"] == CIN) == 1
     v = svc.view(cid, rm)
     assert v["acquisition"]["state"] == "pending" and v["gathers_first"] and v["can_generate"] and not v["cam_prep"]
-    assert "Generate CAM" in v["chat"][-1]["text"]
+    assert "Generate IP CAM" in v["chat"][-1]["text"]
     svc.generate_cam(cid, rm)                                    # step 1: the data agents
     svc.wait_for_acquisition(cid)
     v = svc.view(cid, rm)

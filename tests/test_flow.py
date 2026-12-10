@@ -26,6 +26,7 @@ def svc():
 
     cases_before, attempts_before = runs()
     flow = build_container().flow
+    flow._demo_shortcuts = lambda: True               # this journey uses the demo executed documents
     flow.reset({"user": {"id": "test"}}, E)
     yield flow
     flow.reset({"user": {"id": "test"}}, E)
@@ -109,7 +110,7 @@ def test_infosys_end_to_end(svc):
     v = svc.view(cid, cro)
     assert v["ask"] is None and "Submitted to Vikram Shah" in [m for m in v["chat"] if m["stage"] == "credit_risk"][-1]["text"]
     v = svc.view(cid, sa)
-    assert v["ask"]["kind"] == "change" and "Underwriting override by Rahul Mehta: FY2026 EBITDA" in v["ask"]["text"]
+    assert v["ask"]["kind"] == "change" and "Credit Officer override by Rahul Mehta: FY2026 EBITDA" in v["ask"]["text"]
     assert not next(a for a in v["actions"] if a["id"] == "approve")["enabled"]
     svc.chat(cid, sa, "Return with remarks")
     svc.chat(cid, sa, "Show the one-off gain in the notes")
@@ -354,7 +355,7 @@ def test_a_returned_proposal_asks_the_rm_to_rerun_and_each_officer_sees_only_the
     assert v["ask"] is None                                         # F6: Rahul is not shown the RM's prompt
     assert "Returned to Ananya Rao" in [m for m in v["chat"] if m["stage"] == "credit_risk"][-1]["text"]
     v = svc.view(cid, rm)
-    assert v["ask"]["kind"] == "rerun" and "Rahul Mehta (Underwriting) changed Amount requested from ₹500 Cr to " \
+    assert v["ask"]["kind"] == "rerun" and "Rahul Mehta (Underwriting & Risk Analysis) changed Amount requested from ₹500 Cr to " \
                                            "₹600 Cr" in v["ask"]["text"]
     assert not next(a for a in v["actions"] if a["id"] == "approve")["enabled"]   # CAM out of date blocks submit
     svc.chat(cid, rm, "Yes, re-run")
